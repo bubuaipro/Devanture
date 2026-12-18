@@ -1,6 +1,6 @@
 # PRD : Devanture (nom de code provisoire)
 
-Version 0.3, 18 décembre 2026 : contact uniquement par e-mail, prix de lancement validés, Île-de-France, aucune dépense hors abonnement Claude Pro.
+Version 0.4, 18 décembre 2026 : décisions 1 à 7 prises (section 13) ; contact uniquement par e-mail, prix de lancement validés, Île-de-France, aucune dépense hors abonnement Claude Pro.
 
 ## 1. En bref
 
@@ -175,9 +175,9 @@ Boutiques en ligne, WordPress, référencement continu, réseaux sociaux, revent
 
 ## 13. Décisions ouvertes
 
-Relevées le 18 décembre 2026. Chaque point porte une proposition ; une décision prise est reportée dans la section concernée, puis retirée d'ici.
+Relevées le 18 décembre 2026. Chaque point porte une proposition.
 
-### À trancher avant la première maquette
+### Décidées le 18 décembre 2026 (propositions validées par Bastien)
 
 1. **Nom définitif du projet.** Proposition : garder « Devanture » jusqu'à la première vente.
 2. **Deuxième recherche « sans site ».** Le parcours exige une vérification indépendante, mais aucune source n'est choisie, et Google est exclu. Proposition : croiser OpenStreetMap, l'API Recherche d'entreprises et une recherche de domaine (nom + ville en `.fr`/`.com`, résolution DNS) ; tout doute part en « à vérifier », vérifié à la main en phase 0.
