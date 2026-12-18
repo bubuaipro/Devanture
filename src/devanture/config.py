@@ -27,7 +27,9 @@ class Config:
     requetes_par_seconde: float
     pages_par_site: int
     seuil_audit: int
+    familles: tuple[str, ...]
     chemin_base: Path
+    chemin_dossiers: Path
 
     def metier(self, cle: str) -> Metier:
         try:
@@ -59,5 +61,7 @@ def charger_config(chemin: Path = CONFIG_PAR_DEFAUT) -> Config:
         requetes_par_seconde=brut["plafonds"]["requetes_par_seconde"],
         pages_par_site=brut["plafonds"]["pages_par_site"],
         seuil_audit=brut["audit"]["seuil"],
+        familles=tuple(brut["maquettes"]["familles"]),
         chemin_base=Path(brut["chemins"]["base"]),
+        chemin_dossiers=Path(brut["chemins"]["dossiers"]),
     )

@@ -27,5 +27,10 @@ pages_par_site = 5
 [audit]
 seuil = 45
 
+[maquettes]
+# Familles de mise en page (PRD, section 6). Seule la première a un gabarit en phase 0.
+familles = ["commerce-de-quartier", "artisan-chantier", "atelier-createur"]
+
 [chemins]
 base = "data/devanture.sqlite"
+dossiers = "data/dossiers"

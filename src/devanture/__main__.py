@@ -14,6 +14,8 @@ from pathlib import Path
 import requests
 
 from devanture import base
+from devanture.ai import claude
+from devanture.brief import controles, fiche
 from devanture.config import CONFIG_PAR_DEFAUT, charger_config
 from devanture.sourcing import osm
 from devanture.sourcing.dedoublonnage import dedoublonner
@@ -117,6 +119,51 @@ def commande_lancer(args: argparse.Namespace) -> int:
     return commande_bilan(argparse.Namespace(config=args.config))
 
 
+def commande_fiche(args: argparse.Namespace, executer=None) -> int:
+    """Fiche de l'entreprise demandée, ou de la première « vérifiée »."""
+    config = charger_config(args.config)
+    conn = base.ouvrir(config.chemin_base)
+    ligne = (
+        base.entreprise(conn, args.id) if args.id else base.premiere_au_statut(conn, base.VERIFIEE)
+    )
+    if ligne is None:
+        print("Aucune entreprise à traiter.")
+        return 0
+    if ligne["statut"] not in (base.VERIFIEE, base.FICHE_PRETE):
+        print(f"Entreprise n° {ligne['id']} au statut « {ligne['statut']} » : pas de fiche.")
+        return 6
+
+    faits = base.faits_de(conn, ligne["id"])
+    nouvelle = fiche.construire(ligne["id"], ligne["metier"], faits)
+    prompt = claude.consigne(
+        "consigne_fiche.md",
+        metier=config.metier(ligne["metier"]).libelle,
+        nom=nouvelle["faits"]["nom"]["valeur"],
+        ville=nouvelle["faits"].get("ville", {}).get("valeur", "à compléter"),
+        familles=", ".join(config.familles),
+    )
+    for essai in (1, 2):  # un second essai si l'IA ne respecte pas les contrôles
+        editorial = claude.demander_json(prompt, claude.SCHEMA_EDITORIAL, executer)
+        erreurs = controles.erreurs_editorial(editorial, config.familles)
+        if not erreurs:
+            break
+        print(f"Essai {essai} refusé : {'; '.join(erreurs)}")
+        prompt += "\n\nTa réponse précédente a été refusée : " + "; ".join(erreurs)
+    else:
+        print("Fiche refusée deux fois : rien n'a été enregistré.")
+        return 7
+
+    nouvelle["editorial"] = editorial
+    chemin = fiche.ecrire(nouvelle, config.chemin_dossiers)
+    base.changer_statut(conn, ligne["id"], base.FICHE_PRETE)
+    conn.close()
+    print(
+        f"Fiche de l'entreprise n° {ligne['id']} écrite dans {chemin} : "
+        f"{len(nouvelle['faits'])} faits sourcés, {len(nouvelle['a_completer'])} à compléter."
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="devanture")
     parser.add_argument("--config", type=Path, default=CONFIG_PAR_DEFAUT)
@@ -139,6 +186,10 @@ def main(argv: list[str] | None = None) -> int:
     p_lancer = sous.add_parser("lancer", help="Tout enchaîner : sourcer, vérifier, bilan")
     p_lancer.add_argument("--metier", help="Un seul métier (par défaut : tous)")
     p_lancer.set_defaults(fonction=commande_lancer)
+
+    p_fiche = sous.add_parser("fiche", help="Préparer la fiche d'une entreprise vérifiée")
+    p_fiche.add_argument("--id", type=int, help="Numéro de l'entreprise (par défaut : la suivante)")
+    p_fiche.set_defaults(fonction=commande_fiche)
 
     args = parser.parse_args(argv)
     return args.fonction(args)

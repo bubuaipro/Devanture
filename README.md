@@ -39,6 +39,9 @@ python -m devanture sourcer --metier coiffeur
 python -m devanture verifier
 # Après une correction, revérifier aussi les « à vérifier » :
 python -m devanture verifier --revoir
+# Fiche de la prochaine entreprise vérifiée : faits sourcés + choix de mise en page
+# proposés par Claude Code (abonnement Pro, sans clé API), contrôlés automatiquement.
+python -m devanture fiche
 # Compter les entreprises par métier, statut et motif (aucun nom affiché) :
 python -m devanture bilan
 ```

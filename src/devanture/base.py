@@ -16,6 +16,7 @@ SOURCEE = "sourcée"
 VERIFIEE = "vérifiée"  # contactable : prête pour la fiche
 A_VERIFIER = "à vérifier"  # doute : Bastien tranche à la main
 EXCLUE = "exclue"  # définitif, avec un motif
+FICHE_PRETE = "fiche prête"  # fiche validée, prête pour la maquette
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS entreprises (
@@ -132,3 +133,32 @@ def enregistrer_verification(
         (statut, motif, email_contact, candidat.cle),
     )
     enregistrer_candidat(conn, candidat)  # ajoute les faits ; le statut est conservé
+
+
+def entreprise(conn: sqlite3.Connection, entreprise_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM entreprises WHERE id = ?", (entreprise_id,)).fetchone()
+
+
+def premiere_au_statut(conn: sqlite3.Connection, statut: str) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM entreprises WHERE statut = ? ORDER BY id LIMIT 1", (statut,)
+    ).fetchone()
+
+
+def faits_de(conn: sqlite3.Connection, entreprise_id: int) -> list[Fait]:
+    return [
+        Fait(f["champ"], f["valeur"], f["source"], f["url_source"])
+        for f in conn.execute(
+            "SELECT champ, valeur, source, url_source FROM faits "
+            "WHERE entreprise_id = ? ORDER BY id",
+            (entreprise_id,),
+        )
+    ]
+
+
+def changer_statut(conn: sqlite3.Connection, entreprise_id: int, statut: str) -> None:
+    conn.execute(
+        "UPDATE entreprises SET statut = ?, maj_le = datetime('now') WHERE id = ?",
+        (statut, entreprise_id),
+    )
+    conn.commit()

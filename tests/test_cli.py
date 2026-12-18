@@ -59,6 +59,7 @@ def _preparer(tmp_path, monkeypatch, reponse_overpass):
 
     config = (Path(__file__).parent.parent / "config.toml").read_text(encoding="utf-8")
     config = config.replace('base = "data/devanture.sqlite"', f'base = "{tmp_path / "b.sqlite"}"')
+    config = config.replace('dossiers = "data/dossiers"', f'dossiers = "{tmp_path / "dossiers"}"')
     (tmp_path / "config.toml").write_text(config, encoding="utf-8")
     monkeypatch.setattr(osm, "_poster", lambda url, q: reponse_overpass)
     monkeypatch.setattr(domaines, "_resout", lambda d: d == "data.gouv.fr")
@@ -124,3 +125,42 @@ def test_lancer_enchaine_tout_meme_si_overpass_est_en_panne(
     assert "Sourcing impossible (RuntimeError)" in sortie
     assert "2 entreprises examinées" in sortie
     assert "coiffeur : 2 à vérifier" in sortie
+
+
+def test_fiche_de_bout_en_bout(tmp_path, monkeypatch, capsys, reponse_overpass):
+    import json
+
+    from devanture import base
+    from devanture.config import charger_config
+
+    _preparer(tmp_path, monkeypatch, reponse_overpass)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    config = charger_config(tmp_path / "config.toml")
+    conn = base.ouvrir(config.chemin_base)
+    base.changer_statut(conn, 1, base.VERIFIEE)
+
+    reponses = iter(
+        [
+            {"famille": "commerce-de-quartier", "titre": "Le meilleur salon"},  # refusée
+            {
+                "famille": "commerce-de-quartier",
+                "palette": {"fond": "#ffffff", "texte": "#1a1a1a", "accent": "#8a3b12"},
+                "typographies": {"titre": "Fraunces", "texte": "Inter"},
+                "titre": "Votre coiffeur de quartier",
+                "sous_titre": "Sur rendez-vous.",
+                "appel_action": "Appeler le salon",
+            },
+        ]
+    )
+
+    def executer(commande):
+        return json.dumps({"is_error": False, "structured_output": next(reponses)})
+
+    namespace = cli.argparse.Namespace(config=tmp_path / "config.toml", id=None)
+    capsys.readouterr()
+    assert cli.commande_fiche(namespace, executer) == 0
+    sortie = capsys.readouterr().out
+    assert "Essai 1 refusé" in sortie
+    ecrite = json.loads((config.chemin_dossiers / "1" / "fiche.json").read_text("utf-8"))
+    assert ecrite["editorial"]["titre"] == "Votre coiffeur de quartier"
+    assert base.entreprise(conn, 1)["statut"] == base.FICHE_PRETE
