@@ -34,3 +34,6 @@ familles = ["commerce-de-quartier", "artisan-chantier", "atelier-createur"]
 [chemins]
 base = "data/devanture.sqlite"
 dossiers = "data/dossiers"
+# Racine du projet Cloudflare Pages commun à toutes les maquettes.
+site = "data/site"
+polices = "data/polices"

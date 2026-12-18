@@ -1,0 +1,157 @@
+from datetime import date
+
+import pytest
+
+from devanture.mockup import controles, formats, generation, polices
+from devanture.mockup.generation import Expediteur
+
+EXPEDITEUR = Expediteur("Prénom Fictif", "expediteur@exemple.invalid")
+U = "https://www.openstreetmap.org/node/1"
+
+
+def fiche_demo(**faits_en_plus):
+    faits = {
+        "nom": "Salon Fictif",
+        "adresse": "1 Rue Imaginaire",
+        "code_postal": "75000",
+        "ville": "Paris",
+        "telephone": "+33 1 00 00 00 00",
+        "horaires": "Tu-Sa 09:00-19:00; Mo off",
+        **faits_en_plus,
+    }
+    return {
+        "entreprise_id": 1,
+        "metier": "coiffeur",
+        "faits": {
+            k: {"valeur": v, "source": "OpenStreetMap", "url_source": U} for k, v in faits.items()
+        },
+        "a_completer": ["services"],
+        "editorial": {
+            "famille": "commerce-de-quartier",
+            "palette": {"fond": "#faf6f0", "texte": "#23302b", "accent": "#a3452c"},
+            "typographies": {"titre": "Fraunces", "texte": "Figtree"},
+            "titre": "Votre salon de coiffure à Paris",
+            "sous_titre": "Appelez le salon pour convenir de votre venue.",
+            "appel_action": "Appeler le salon",
+        },
+    }
+
+
+def rendre(fiche):
+    return generation.rendre(fiche, "Coiffeur", EXPEDITEUR, "", date(2026, 12, 18))
+
+
+@pytest.mark.parametrize(
+    ("brut", "attendu"),
+    [
+        ("Tu-Sa 09:00-19:00; Mo off", [("Du mardi au samedi", "9 h – 19 h"), ("Lundi", "fermé")]),
+        ("Mo,We 08:30-12:00,14:00-18:00", [("Lundi, mercredi", "8 h 30 – 12 h et 14 h – 18 h")]),
+        ("24/7", None),
+        ("Mo-Fr 09:00-18:00; PH off", None),
+    ],
+)
+def test_horaires(brut, attendu):
+    assert formats.horaires(brut) == attendu
+
+
+@pytest.mark.parametrize(
+    ("brut", "attendu"),
+    [
+        ("+33 1 23 45 67 89", ("01 23 45 67 89", "tel:+33123456789")),
+        ("01.23.45.67.89;+33 6 00 00 00 00", ("01 23 45 67 89", "tel:+33123456789")),
+        ("123", None),
+    ],
+)
+def test_telephone(brut, attendu):
+    assert formats.telephone(brut) == attendu
+
+
+def test_regle_8_bandeau_noindex_et_lien_de_suppression():
+    html = rendre(fiche_demo())
+    assert "Proposition non officielle réalisée par Prénom Fictif" in html
+    assert "sans lien avec Salon Fictif" in html
+    assert '<meta name="robots" content="noindex' in html
+    assert "mailto:expediteur@exemple.invalid?subject=Suppression" in html
+    assert "17 janvier 2027" in html  # suppression à 30 jours
+
+
+def test_appel_et_faits_affiches():
+    html = rendre(fiche_demo())
+    assert 'href="tel:+33100000000"' in html
+    assert "Du mardi au samedi" in html
+    assert "© contributeurs OpenStreetMap" in html
+
+
+def test_les_donnees_osm_sont_echappees():
+    html = rendre(fiche_demo(nom='<script>alert("x")</script>'))
+    assert "<script>" not in html
+    assert "&lt;script&gt;" in html
+
+
+def test_information_manquante_affichee_a_completer():
+    fiche = fiche_demo()
+    del fiche["faits"]["telephone"]
+    del fiche["faits"]["horaires"]
+    html = rendre(fiche)
+    assert "tel:" not in html
+    assert html.count("À compléter") >= 4
+
+
+def test_controles_acceptent_une_maquette_correcte(tmp_path):
+    html = rendre(fiche_demo())
+    (tmp_path / "index.html").write_text(html, encoding="utf-8")
+    autorises = [
+        "1 Rue Imaginaire",
+        "75000",
+        "01 00 00 00 00",
+        "9 h – 19 h",
+        "18 décembre 2026",
+        "17 janvier 2027",
+    ]
+    assert controles.erreurs_maquette(html, tmp_path, autorises) == []
+
+
+def test_controles_detectent_un_chiffre_invente_et_du_javascript(tmp_path):
+    html = rendre(fiche_demo()).replace(
+        "</main>", "<p>Plus de 500 clients</p><script>x()</script></main>"
+    )
+    erreurs = controles.erreurs_maquette(html, tmp_path, [])
+    assert any("500" in e for e in erreurs)
+    assert "JavaScript présent" in erreurs
+
+
+def test_controles_detectent_bandeau_absent_et_poids(tmp_path):
+    (tmp_path / "gros.bin").write_bytes(b"0" * (controles.POIDS_MAX + 1))
+    erreurs = controles.erreurs_maquette("<html></html>", tmp_path, [])
+    assert any("bandeau" in e for e in erreurs)
+    assert any("noindex" in e for e in erreurs)
+    assert any("trop lourde" in e for e in erreurs)
+
+
+def test_polices_copiees_localement(tmp_path):
+    css = (
+        "/* latin-ext */\n@font-face { src: url(https://fonts.gstatic.com/a.woff2); }\n"
+        "/* latin */\n@font-face { font-family: 'X'; src: url(https://fonts.gstatic.com/b.woff2); }"
+    )
+    appels = []
+
+    def telecharger(url):
+        appels.append(url)
+        return css.encode() if "googleapis" in url else b"woff2"
+
+    regles = polices.preparer(["X"], tmp_path / "polices", tmp_path / "cache", telecharger)
+    assert "gstatic" not in regles and "polices/" in regles
+    assert len(list((tmp_path / "polices").iterdir())) == 1  # jeu « latin » seulement
+    polices.preparer(["X"], tmp_path / "polices2", tmp_path / "cache", telecharger)
+    assert sum("b.woff2" in a for a in appels) == 1  # le cache évite un 2e téléchargement
+
+
+def test_site_jamais_indexable(tmp_path):
+    generation.preparer_site(tmp_path)
+    assert "noindex" in (tmp_path / "_headers").read_text()
+    assert "Disallow: /" in (tmp_path / "robots.txt").read_text()
+
+
+def test_jeton_aleatoire():
+    jetons = {generation.nouveau_jeton() for _ in range(100)}
+    assert len(jetons) == 100 and all(len(j) == 16 for j in jetons)

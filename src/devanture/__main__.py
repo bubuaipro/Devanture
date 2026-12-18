@@ -7,16 +7,24 @@ logs (règle 9).
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import shutil
 import time
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 import requests
+from dotenv import load_dotenv
 
 from devanture import base
 from devanture.ai import claude
 from devanture.brief import controles, fiche
 from devanture.config import CONFIG_PAR_DEFAUT, charger_config
+from devanture.mockup import controles as controles_maquette
+from devanture.mockup import generation, polices
+from devanture.mockup.generation import Expediteur
 from devanture.sourcing import osm
 from devanture.sourcing.dedoublonnage import dedoublonner
 from devanture.verify import domaines
@@ -169,6 +177,80 @@ def commande_fiche(args: argparse.Namespace, executer=None) -> int:
     return 0
 
 
+def _expediteur() -> Expediteur | None:
+    """Nom et e-mail d'expéditeur, lus dans `.env` (jamais dans Git)."""
+    load_dotenv()
+    nom = os.environ.get("DEVANTURE_EXPEDITEUR_NOM", "").strip()
+    email = os.environ.get("DEVANTURE_EXPEDITEUR_EMAIL", "").strip()
+    return Expediteur(nom, email) if nom and email else None
+
+
+def commande_maquette(args: argparse.Namespace, aujourd_hui: date | None = None) -> int:
+    """Maquette de l'entreprise demandée, ou de la première « fiche prête »."""
+    config = charger_config(args.config)
+    expediteur = _expediteur()
+    if expediteur is None:
+        print(
+            "Renseigne DEVANTURE_EXPEDITEUR_NOM et DEVANTURE_EXPEDITEUR_EMAIL dans .env : "
+            "le bandeau de la maquette doit dire qui la propose (règle 8)."
+        )
+        return 9
+    conn = base.ouvrir(config.chemin_base)
+    ligne = (
+        base.entreprise(conn, args.id)
+        if args.id
+        else base.premiere_au_statut(conn, base.FICHE_PRETE)
+    )
+    if ligne is None:
+        print("Aucune entreprise à traiter.")
+        return 0
+    chemin = fiche.chemin_fiche(config.chemin_dossiers, ligne["id"])
+    if ligne["statut"] not in (base.FICHE_PRETE, base.MAQUETTE_PRETE) or not chemin.exists():
+        print(f"Entreprise n° {ligne['id']} sans fiche prête : pas de maquette.")
+        return 6
+    donnees = json.loads(chemin.read_text(encoding="utf-8"))
+
+    aujourd_hui = aujourd_hui or date.today()
+    jeton = base.jeton_maquette(conn, ligne["id"]) or generation.nouveau_jeton()
+    dossier = config.chemin_site / jeton
+    if dossier.exists():
+        shutil.rmtree(dossier)
+    dossier.mkdir(parents=True)
+    familles_polices = list(dict.fromkeys(donnees["editorial"]["typographies"].values()))
+    polices_css = polices.preparer(familles_polices, dossier / "polices", config.chemin_polices)
+    libelle = config.metier(ligne["metier"]).libelle
+    html = generation.rendre(donnees, libelle, expediteur, polices_css, aujourd_hui)
+    (dossier / "index.html").write_text(html, encoding="utf-8")
+    generation.preparer_site(config.chemin_site)
+
+    ctx = generation.contexte(donnees, libelle, expediteur, aujourd_hui)
+    autorises = [f["valeur"] for f in donnees["faits"].values()]
+    autorises += [ctx["cree_le"], ctx["expire_le"]]
+    if ctx["telephone"]:
+        autorises.append(ctx["telephone"]["affichage"])
+    for _jours, heures in ctx["horaires"] or []:
+        autorises.append(heures)
+    erreurs = controles_maquette.erreurs_maquette(html, dossier, autorises)
+    if erreurs:
+        print("Maquette refusée : " + "; ".join(erreurs))
+        return 10
+
+    base.enregistrer_maquette(
+        conn,
+        ligne["id"],
+        jeton,
+        aujourd_hui.isoformat(),
+        (aujourd_hui + generation.DUREE_DE_VIE).isoformat(),
+    )
+    base.changer_statut(conn, ligne["id"], base.MAQUETTE_PRETE)
+    conn.close()
+    print(
+        f"Maquette de l'entreprise n° {ligne['id']} écrite dans {dossier / 'index.html'} "
+        f"({controles_maquette.poids(dossier) // 1024} Ko). Contrôles passés."
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="devanture")
     parser.add_argument("--config", type=Path, default=CONFIG_PAR_DEFAUT)
@@ -195,6 +277,10 @@ def main(argv: list[str] | None = None) -> int:
     p_fiche = sous.add_parser("fiche", help="Préparer la fiche d'une entreprise vérifiée")
     p_fiche.add_argument("--id", type=int, help="Numéro de l'entreprise (par défaut : la suivante)")
     p_fiche.set_defaults(fonction=commande_fiche)
+
+    p_maquette = sous.add_parser("maquette", help="Générer la maquette d'une fiche prête")
+    p_maquette.add_argument("--id", type=int, help="Numéro de l'entreprise")
+    p_maquette.set_defaults(fonction=commande_maquette)
 
     args = parser.parse_args(argv)
     return args.fonction(args)

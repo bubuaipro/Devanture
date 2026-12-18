@@ -1,0 +1,112 @@
+"""Génération de la maquette HTML/CSS statique à partir d'une fiche.
+
+Règle 8 : bandeau « Proposition non officielle », `noindex`, adresse aléatoire,
+suppression après 30 jours. Les données d'OpenStreetMap sont échappées par Jinja2
+(`autoescape`) : un nom contenant du HTML ne peut rien injecter dans la page.
+"""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass
+from datetime import date, timedelta
+from pathlib import Path
+from urllib.parse import quote
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
+from devanture.mockup import formats
+
+GABARITS = Path(__file__).resolve().parents[3] / "templates"
+DUREE_DE_VIE = timedelta(days=30)
+_MOIS = (
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+)
+
+
+@dataclass(frozen=True)
+class Expediteur:
+    nom: str
+    email: str
+
+
+def date_fr(d: date) -> str:
+    return f"{d.day} {_MOIS[d.month - 1]} {d.year}"
+
+
+def nouveau_jeton() -> str:
+    """Adresse impossible à deviner : 16 caractères aléatoires (96 bits)."""
+    return secrets.token_urlsafe(12)
+
+
+def contexte(fiche: dict, metier: str, expediteur: Expediteur, aujourd_hui: date) -> dict:
+    faits = fiche["faits"]
+
+    def valeur(champ: str) -> str:
+        return faits.get(champ, {}).get("valeur", "")
+
+    nom = valeur("nom")
+    tel = formats.telephone(valeur("telephone"))
+    sujet = quote(f"Suppression de la maquette {nom}")
+    return {
+        "nom": nom,
+        "metier": metier,
+        "adresse": valeur("adresse"),
+        "code_postal": valeur("code_postal"),
+        "ville": valeur("ville"),
+        "telephone": {"affichage": tel[0], "lien": tel[1]} if tel else None,
+        "horaires": formats.horaires(valeur("horaires")) if valeur("horaires") else None,
+        "lien_carte": faits.get("adresse", faits.get("nom", {})).get("url_source", ""),
+        "sources": sorted({f["source"] for f in faits.values()}),
+        "editorial": fiche["editorial"],
+        "palette": fiche["editorial"]["palette"],
+        "typo": fiche["editorial"]["typographies"],
+        "expediteur": expediteur,
+        "lien_suppression": f"mailto:{expediteur.email}?subject={sujet}",
+        "cree_le": date_fr(aujourd_hui),
+        "expire_le": date_fr(aujourd_hui + DUREE_DE_VIE),
+    }
+
+
+def rendre(
+    fiche: dict, metier: str, expediteur: Expediteur, polices_css: str, aujourd_hui: date
+) -> str:
+    env = Environment(
+        loader=FileSystemLoader(GABARITS),
+        autoescape=True,
+        undefined=StrictUndefined,
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+    famille = fiche["editorial"]["famille"]
+    gabarit = env.get_template(f"{famille}/index.html.j2")
+    return gabarit.render(
+        polices_css=polices_css, **contexte(fiche, metier, expediteur, aujourd_hui)
+    )
+
+
+def preparer_site(racine: Path) -> None:
+    """Fichiers communs du projet Cloudflare Pages : rien d'indexable, nulle part."""
+    racine.mkdir(parents=True, exist_ok=True)
+    (racine / "_headers").write_text(
+        "/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Referrer-Policy: no-referrer\n",
+        encoding="utf-8",
+    )
+    (racine / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
+    (racine / "index.html").write_text(
+        '<!DOCTYPE html><html lang="fr"><meta charset="utf-8">'
+        '<meta name="robots" content="noindex"><title>Devanture</title>'
+        "<p>Rien à voir ici.</p></html>\n",
+        encoding="utf-8",
+    )

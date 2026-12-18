@@ -42,11 +42,16 @@ python -m devanture verifier --revoir
 # Fiche de la prochaine entreprise vérifiée : faits sourcés + choix de mise en page
 # proposés par Claude Code (abonnement Pro, sans clé API), contrôlés automatiquement.
 python -m devanture fiche
+# Maquette de la prochaine fiche prête, dans data/site/<adresse aléatoire>/ :
+# bandeau « Proposition non officielle », noindex, polices servies avec la page,
+# contrôles automatiques (aucun chiffre sans source, pas de JavaScript, moins de 1 Mo).
+python -m devanture maquette
 # Compter les entreprises par métier, statut et motif (aucun nom affiché) :
 python -m devanture bilan
 ```
 
-Zone, métiers et plafonds se règlent dans `config.toml`.
+Zone, métiers et plafonds se règlent dans `config.toml`. Le nom et l'e-mail
+d'expéditeur vont dans `.env` (voir `.env.example`), jamais dans Git.
 
 ## Vérifications
 

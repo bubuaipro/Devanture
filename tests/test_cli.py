@@ -60,6 +60,7 @@ def _preparer(tmp_path, monkeypatch, reponse_overpass):
     config = (Path(__file__).parent.parent / "config.toml").read_text(encoding="utf-8")
     config = config.replace('base = "data/devanture.sqlite"', f'base = "{tmp_path / "b.sqlite"}"')
     config = config.replace('dossiers = "data/dossiers"', f'dossiers = "{tmp_path / "dossiers"}"')
+    config = config.replace('site = "data/site"', f'site = "{tmp_path / "site"}"')
     (tmp_path / "config.toml").write_text(config, encoding="utf-8")
     monkeypatch.setattr(osm, "_poster", lambda url, q: reponse_overpass)
     monkeypatch.setattr(domaines, "_resout", lambda d: d == "data.gouv.fr")
@@ -184,3 +185,49 @@ def test_fiche_sans_claude_code_donne_un_message_clair(
     assert cli.commande_fiche(namespace) == 8
     assert "introuvable" in capsys.readouterr().out
     assert base.entreprise(conn, 1)["statut"] == base.VERIFIEE
+
+
+def test_maquette_de_bout_en_bout(tmp_path, monkeypatch, capsys, reponse_overpass):
+    import json
+    from datetime import date
+
+    from devanture import base
+    from devanture.brief import fiche
+    from devanture.config import charger_config
+    from devanture.mockup import polices
+
+    _preparer(tmp_path, monkeypatch, reponse_overpass)
+    config = charger_config(tmp_path / "config.toml")
+    conn = base.ouvrir(config.chemin_base)
+    namespace = cli.argparse.Namespace(config=tmp_path / "config.toml", id=None)
+
+    monkeypatch.setattr(cli, "load_dotenv", lambda: None)
+    monkeypatch.delenv("DEVANTURE_EXPEDITEUR_NOM", raising=False)
+    assert cli.commande_maquette(namespace) == 9  # pas d'expéditeur : refus (règle 8)
+
+    monkeypatch.setenv("DEVANTURE_EXPEDITEUR_NOM", "Prénom Fictif")
+    monkeypatch.setenv("DEVANTURE_EXPEDITEUR_EMAIL", "expediteur@exemple.invalid")
+    monkeypatch.setattr(polices, "preparer", lambda *a, **k: "")
+    nouvelle = fiche.construire(1, "coiffeur", base.faits_de(conn, 1))
+    nouvelle["editorial"] = {
+        "famille": "commerce-de-quartier",
+        "palette": {"fond": "#faf6f0", "texte": "#23302b", "accent": "#a3452c"},
+        "typographies": {"titre": "Fraunces", "texte": "Figtree"},
+        "titre": "Votre salon de coiffure",
+        "sous_titre": "Sur rendez-vous.",
+        "appel_action": "Appeler le salon",
+    }
+    fiche.ecrire(nouvelle, config.chemin_dossiers)
+    base.changer_statut(conn, 1, base.FICHE_PRETE)
+
+    capsys.readouterr()
+    assert cli.commande_maquette(namespace, date(2026, 12, 18)) == 0
+    assert "Contrôles passés" in capsys.readouterr().out
+    jeton = base.jeton_maquette(conn, 1)
+    assert (config.chemin_site / jeton / "index.html").exists()
+    assert base.entreprise(conn, 1)["statut"] == base.MAQUETTE_PRETE
+
+    # Regénérer garde la même adresse.
+    assert cli.commande_maquette(cli.argparse.Namespace(config=namespace.config, id=1)) == 0
+    assert base.jeton_maquette(conn, 1) == jeton
+    assert json.loads(fiche.chemin_fiche(config.chemin_dossiers, 1).read_text("utf-8"))

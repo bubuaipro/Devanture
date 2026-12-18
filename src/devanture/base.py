@@ -17,6 +17,7 @@ VERIFIEE = "vérifiée"  # contactable : prête pour la fiche
 A_VERIFIER = "à vérifier"  # doute : Bastien tranche à la main
 EXCLUE = "exclue"  # définitif, avec un motif
 FICHE_PRETE = "fiche prête"  # fiche validée, prête pour la maquette
+MAQUETTE_PRETE = "maquette prête"  # maquette générée et contrôlée, à relire
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS entreprises (
@@ -40,6 +41,14 @@ CREATE TABLE IF NOT EXISTS faits (
     url_source TEXT NOT NULL,
     releve_le TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (entreprise_id, champ, valeur, source)
+);
+
+-- Une maquette par entreprise : son adresse aléatoire et sa date de suppression.
+CREATE TABLE IF NOT EXISTS maquettes (
+    entreprise_id INTEGER PRIMARY KEY REFERENCES entreprises(id),
+    jeton TEXT NOT NULL UNIQUE,
+    cree_le TEXT NOT NULL,
+    expire_le TEXT NOT NULL
 );
 """
 
@@ -160,5 +169,27 @@ def changer_statut(conn: sqlite3.Connection, entreprise_id: int, statut: str) ->
     conn.execute(
         "UPDATE entreprises SET statut = ?, maj_le = datetime('now') WHERE id = ?",
         (statut, entreprise_id),
+    )
+    conn.commit()
+
+
+def jeton_maquette(conn: sqlite3.Connection, entreprise_id: int) -> str | None:
+    ligne = conn.execute(
+        "SELECT jeton FROM maquettes WHERE entreprise_id = ?", (entreprise_id,)
+    ).fetchone()
+    return ligne["jeton"] if ligne else None
+
+
+def enregistrer_maquette(
+    conn: sqlite3.Connection, entreprise_id: int, jeton: str, cree_le: str, expire_le: str
+) -> None:
+    """Une regénération garde la même adresse mais repart pour 30 jours."""
+    conn.execute(
+        """
+        INSERT INTO maquettes (entreprise_id, jeton, cree_le, expire_le) VALUES (?, ?, ?, ?)
+        ON CONFLICT (entreprise_id) DO UPDATE SET cree_le = excluded.cree_le,
+            expire_le = excluded.expire_le
+        """,
+        (entreprise_id, jeton, cree_le, expire_le),
     )
     conn.commit()
