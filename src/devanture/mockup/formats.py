@@ -41,10 +41,15 @@ def horaires(brut: str) -> list[tuple[str, str]] | None:
     "fermé")]. Renvoie None si le format n'est pas reconnu : mieux vaut « à compléter »
     qu'un horaire mal traduit."""
     lignes = []
+    regles = []
     for regle in (r.strip() for r in brut.split(";") if r.strip()):
         m = _REGLE.match(regle)
         if not m:
             return None
+        regles.append(m)
+    # Dans l'ordre de la semaine, quel que soit l'ordre d'OpenStreetMap.
+    ordre = list(_JOURS)
+    for m in sorted(regles, key=lambda m: ordre.index(m["jours"][:2])):
         if m["heures"] in ("off", "closed"):
             heures = "fermé"
         else:
@@ -70,3 +75,8 @@ def telephone(brut: str) -> tuple[str, str] | None:
         return None
     affichage = " ".join(national[i : i + 2] for i in range(0, 10, 2))
     return affichage, "tel:+33" + national[1:]
+
+
+def de(nom: str) -> str:
+    """« de » avec élision : « d'OpenStreetMap », « de l'API… »."""
+    return f"d'{nom}" if nom[:1].lower() in "aeiouyhéèêàâîôû" else f"de {nom}"

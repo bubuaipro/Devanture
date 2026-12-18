@@ -44,8 +44,9 @@ def rendre(fiche):
 @pytest.mark.parametrize(
     ("brut", "attendu"),
     [
-        ("Tu-Sa 09:00-19:00; Mo off", [("Du mardi au samedi", "9 h – 19 h"), ("Lundi", "fermé")]),
+        ("Tu-Sa 09:00-19:00; Mo off", [("Lundi", "fermé"), ("Du mardi au samedi", "9 h – 19 h")]),
         ("Mo,We 08:30-12:00,14:00-18:00", [("Lundi, mercredi", "8 h 30 – 12 h et 14 h – 18 h")]),
+        ("Mo off; Tu-Sa 09:00-19:00", [("Lundi", "fermé"), ("Du mardi au samedi", "9 h – 19 h")]),
         ("24/7", None),
         ("Mo-Fr 09:00-18:00; PH off", None),
     ],
@@ -80,6 +81,7 @@ def test_appel_et_faits_affiches():
     assert 'href="tel:+33100000000"' in html
     assert "Du mardi au samedi" in html
     assert "© contributeurs OpenStreetMap" in html
+    assert "issues d&#39;OpenStreetMap" in html  # apostrophe échappée par Jinja2
 
 
 def test_les_donnees_osm_sont_echappees():

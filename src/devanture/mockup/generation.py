@@ -68,7 +68,9 @@ def contexte(fiche: dict, metier: str, expediteur: Expediteur, aujourd_hui: date
         "telephone": {"affichage": tel[0], "lien": tel[1]} if tel else None,
         "horaires": formats.horaires(valeur("horaires")) if valeur("horaires") else None,
         "lien_carte": faits.get("adresse", faits.get("nom", {})).get("url_source", ""),
-        "sources": sorted({f["source"] for f in faits.values()}),
+        "sources_texte": " et ".join(
+            formats.de(s) for s in sorted({f["source"] for f in faits.values()})
+        ),
         "editorial": fiche["editorial"],
         "palette": fiche["editorial"]["palette"],
         "typo": fiche["editorial"]["typographies"],

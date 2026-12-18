@@ -166,7 +166,7 @@ a { color: inherit; }
 
 <footer class="pied">
   <div class="conteneur">
-    <p>Informations publiques issues de {{ sources | join(", ") }}. Données OpenStreetMap © contributeurs OpenStreetMap, licence ODbL.</p>
+    <p>Informations publiques issues {{ sources_texte }}. Données OpenStreetMap © contributeurs OpenStreetMap, licence ODbL.</p>
     <p>Maquette réalisée le {{ cree_le }} par {{ expediteur.nom }}. Contact : <a href="mailto:{{ expediteur.email }}">{{ expediteur.email }}</a></p>
   </div>
 </footer>
