@@ -103,3 +103,24 @@ def test_bilan_n_affiche_aucun_nom(tmp_path, monkeypatch, capsys, reponse_overpa
     sortie = capsys.readouterr().out
     assert "coiffeur : 2 à vérifier" in sortie
     assert "@" not in sortie and "Salon Fictif" not in sortie
+
+
+def test_lancer_enchaine_tout_meme_si_overpass_est_en_panne(
+    tmp_path, monkeypatch, capsys, reponse_overpass
+):
+    from devanture.verify import recherche_entreprises
+
+    args = _preparer(tmp_path, monkeypatch, reponse_overpass)  # base déjà remplie
+
+    def overpass_en_panne(url, q):
+        raise TimeoutError("504")
+
+    monkeypatch.setattr(osm, "_poster", overpass_en_panne)
+    monkeypatch.setattr(osm.time, "sleep", lambda s: None)
+    monkeypatch.setattr(recherche_entreprises, "_chercher", lambda c, p: {"results": []})
+    capsys.readouterr()
+    assert cli.main([*args, "lancer", "--metier", "coiffeur"]) == 0
+    sortie = capsys.readouterr().out
+    assert "Sourcing impossible (RuntimeError)" in sortie
+    assert "2 entreprises examinées" in sortie
+    assert "coiffeur : 2 à vérifier" in sortie

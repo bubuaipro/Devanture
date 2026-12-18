@@ -97,6 +97,26 @@ def commande_bilan(args: argparse.Namespace) -> int:
     return 0
 
 
+def commande_lancer(args: argparse.Namespace) -> int:
+    """Enchaîne sourcer, verifier --revoir et bilan pour les métiers demandés."""
+    config = charger_config(args.config)
+    metiers = [args.metier] if args.metier else sorted(config.metiers)
+    for metier in metiers:
+        print(f"== Sourcing : {metier}")
+        try:
+            commande_sourcer(argparse.Namespace(config=args.config, metier=metier))
+        except Exception as exc:  # Overpass souvent saturé : on vérifie quand même
+            print(f"Sourcing impossible ({type(exc).__name__}) : on garde la base actuelle.")
+    print("== Vérification")
+    code = commande_verifier(
+        argparse.Namespace(config=args.config, metier=args.metier, revoir=True)
+    )
+    if code:
+        return code
+    print("== Bilan")
+    return commande_bilan(argparse.Namespace(config=args.config))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="devanture")
     parser.add_argument("--config", type=Path, default=CONFIG_PAR_DEFAUT)
@@ -115,6 +135,10 @@ def main(argv: list[str] | None = None) -> int:
 
     p_bilan = sous.add_parser("bilan", help="Compter les entreprises par statut et motif")
     p_bilan.set_defaults(fonction=commande_bilan)
+
+    p_lancer = sous.add_parser("lancer", help="Tout enchaîner : sourcer, vérifier, bilan")
+    p_lancer.add_argument("--metier", help="Un seul métier (par défaut : tous)")
+    p_lancer.set_defaults(fonction=commande_lancer)
 
     args = parser.parse_args(argv)
     return args.fonction(args)

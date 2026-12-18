@@ -18,6 +18,15 @@ pip install -e '.[dev]'
 ## Utilisation
 
 ```bash
+# Tout en une fois : sourcing de chaque métier, vérification (y compris les
+# « à vérifier »), puis bilan.
+python -m devanture lancer
+python -m devanture lancer --metier coiffeur
+```
+
+Ou étape par étape :
+
+```bash
 # Cherche dans OpenStreetMap les coiffeurs d'Île-de-France avec un e-mail et sans site,
 # et les enregistre dans data/devanture.sqlite (relançable sans doublon).
 python -m devanture sourcer --metier coiffeur

@@ -124,7 +124,7 @@ def interroger(
     requete: str,
     urls: tuple[str, ...] = (OVERPASS_URL, OVERPASS_MIROIR),
     poster: Poster | None = None,
-    attendre: Callable[[float], None] = time.sleep,
+    attendre: Callable[[float], None] | None = None,
     essais: int = 3,
 ) -> dict:
     """Envoie la requête avec réessais, puis bascule sur le miroir.
@@ -132,6 +132,7 @@ def interroger(
     `poster` et `attendre` sont injectables pour que les tests ne touchent pas le réseau.
     """
     poster = poster or _poster
+    attendre = attendre or time.sleep
     derniere: Exception | None = None
     for url in urls:
         for i in range(essais):
