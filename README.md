@@ -23,6 +23,15 @@ pip install -e '.[dev]'
 python -m devanture sourcer --metier coiffeur
 ```
 
+```bash
+# Vérifie chaque entreprise sourcée : répertoire des entreprises (active, diffusion,
+# entrepreneur individuel), adresses personnelles écartées, domaine à son nom.
+# Résultat : « vérifiée », « à vérifier » (doute, à trancher à la main) ou « exclue ».
+python -m devanture verifier
+# Après une correction, revérifier aussi les « à vérifier » :
+python -m devanture verifier --revoir
+```
+
 Zone, métiers et plafonds se règlent dans `config.toml`.
 
 ## Vérifications

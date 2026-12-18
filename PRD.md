@@ -25,7 +25,7 @@ Par ordre de priorité :
 
 - **Zone :** Île-de-France. Toute la région dès la phase 0, pour trouver assez d'entreprises avec un e-mail publié.
 - **Métiers :** en phase 0, moitié artisans du bâtiment (secteur que Bastien connaît), moitié commerces avec vitrine (coiffeurs, garages, etc.), puis on garde le meilleur.
-- **Exclus :** chaînes et franchises, professions réglementées (santé, droit), entreprises fermées, entreprises en diffusion partielle au répertoire Sirene.
+- **Exclus :** chaînes et franchises, professions réglementées (santé, droit), entreprises fermées, entreprises en diffusion partielle au répertoire Sirene ou opposées à l'usage commercial de leurs données.
 
 ## 3. Offre et prix
 

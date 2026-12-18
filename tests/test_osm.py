@@ -22,6 +22,7 @@ def test_analyse_garde_les_commerces_avec_email_sans_site(config, reponse_overpa
     candidats = osm.analyser_reponse(reponse_overpass, config.metier("coiffeur"))
     assert [c.cle for c in candidats] == ["osm:node/1", "osm:way/2"]
     assert candidats[1].valeur("email") == "bonjour@coupe.invalid"
+    assert candidats[1].valeur("latitude") == "48.8"  # centre d'un bâtiment
 
 
 def test_chaque_fait_a_sa_source(config, reponse_overpass):

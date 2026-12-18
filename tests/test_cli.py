@@ -23,3 +23,32 @@ def test_sourcer_enregistre_et_n_affiche_aucune_donnee_personnelle(
     assert "dont 0 nouveaux" in sortie
     assert "@" not in sortie and "Salon Fictif" not in sortie
     assert chemin_base.exists()
+
+
+def test_verifier_n_affiche_que_des_compteurs(tmp_path, monkeypatch, capsys, reponse_overpass):
+    from devanture.verify import domaines, recherche_entreprises
+
+    config = (Path(__file__).parent.parent / "config.toml").read_text(encoding="utf-8")
+    config = config.replace('base = "data/devanture.sqlite"', f'base = "{tmp_path / "b.sqlite"}"')
+    (tmp_path / "config.toml").write_text(config, encoding="utf-8")
+    monkeypatch.setattr(osm, "_poster", lambda url, q: reponse_overpass)
+    monkeypatch.setattr(recherche_entreprises, "_chercher", lambda c, p: {"results": []})
+    monkeypatch.setattr(domaines, "_resout", lambda d: d == "data.gouv.fr")
+    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+
+    args = ["--config", str(tmp_path / "config.toml")]
+    cli.main([*args, "sourcer", "--metier", "coiffeur"])
+    capsys.readouterr()
+    assert cli.main([*args, "verifier"]) == 0
+    sortie = capsys.readouterr().out
+    assert "2 entreprises vérifiées : 2 à vérifier" in sortie
+    assert "@" not in sortie and "Salon Fictif" not in sortie
+
+
+def test_verifier_s_arrete_si_le_dns_ne_repond_pas(monkeypatch, capsys):
+    from devanture.verify import domaines
+
+    monkeypatch.setattr(domaines, "_resout", lambda d: False)
+    config = str(Path(__file__).parent.parent / "config.toml")
+    assert cli.main(["--config", config, "verifier"]) == 5
+    assert "DNS" in capsys.readouterr().out

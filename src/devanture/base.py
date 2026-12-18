@@ -9,10 +9,13 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from devanture.modeles import Candidat
+from devanture.modeles import Candidat, Fait
 
 # Statuts successifs d'une entreprise. Les étapes suivantes en ajouteront.
 SOURCEE = "sourcée"
+VERIFIEE = "vérifiée"  # contactable : prête pour la fiche
+A_VERIFIER = "à vérifier"  # doute : Bastien tranche à la main
+EXCLUE = "exclue"  # définitif, avec un motif
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS entreprises (
@@ -21,6 +24,8 @@ CREATE TABLE IF NOT EXISTS entreprises (
     nom TEXT NOT NULL,
     metier TEXT NOT NULL,
     statut TEXT NOT NULL,
+    motif TEXT NOT NULL DEFAULT '',
+    email_contact TEXT NOT NULL DEFAULT '',
     cree_le TEXT NOT NULL DEFAULT (datetime('now')),
     maj_le TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -38,14 +43,26 @@ CREATE TABLE IF NOT EXISTS faits (
 """
 
 
+# Colonnes ajoutées après la première version : ajoutées aux bases existantes.
+_COLONNES_AJOUTEES = {
+    "motif": "TEXT NOT NULL DEFAULT ''",
+    "email_contact": "TEXT NOT NULL DEFAULT ''",
+}
+
+
 def ouvrir(chemin: Path | str) -> sqlite3.Connection:
-    """Ouvre la base (la crée au besoin) et applique le schéma."""
+    """Ouvre la base (la crée au besoin), applique le schéma et le met à jour."""
     if str(chemin) != ":memory:":
         Path(chemin).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(chemin)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(_SCHEMA)
+    existantes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(entreprises)")}
+    for colonne, definition in _COLONNES_AJOUTEES.items():
+        if colonne not in existantes:
+            conn.execute(f"ALTER TABLE entreprises ADD COLUMN {colonne} {definition}")
+    conn.commit()
     return conn
 
 
@@ -75,3 +92,43 @@ def enregistrer_candidat(conn: sqlite3.Connection, candidat: Candidat) -> bool:
     )
     conn.commit()
     return deja_la is None
+
+
+def charger(conn: sqlite3.Connection, statut: str, metier: str | None = None) -> list[Candidat]:
+    """Entreprises à un statut donné, avec tous leurs faits."""
+    requete = "SELECT id, cle, nom, metier FROM entreprises WHERE statut = ?"
+    parametres: list[str] = [statut]
+    if metier:
+        requete += " AND metier = ?"
+        parametres.append(metier)
+    candidats = []
+    for ligne in conn.execute(requete + " ORDER BY id", parametres).fetchall():
+        faits = [
+            Fait(f["champ"], f["valeur"], f["source"], f["url_source"])
+            for f in conn.execute(
+                "SELECT champ, valeur, source, url_source FROM faits "
+                "WHERE entreprise_id = ? ORDER BY id",
+                (ligne["id"],),
+            )
+        ]
+        candidats.append(Candidat(ligne["cle"], ligne["nom"], ligne["metier"], faits))
+    return candidats
+
+
+def enregistrer_verification(
+    conn: sqlite3.Connection,
+    candidat: Candidat,
+    statut: str,
+    motif: str = "",
+    email_contact: str = "",
+) -> None:
+    """Écrit le résultat de la vérification et les nouveaux faits sourcés."""
+    conn.execute(
+        """
+        UPDATE entreprises
+        SET statut = ?, motif = ?, email_contact = ?, maj_le = datetime('now')
+        WHERE cle = ?
+        """,
+        (statut, motif, email_contact, candidat.cle),
+    )
+    enregistrer_candidat(conn, candidat)  # ajoute les faits ; le statut est conservé

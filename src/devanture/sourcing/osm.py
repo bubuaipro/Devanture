@@ -92,6 +92,8 @@ def analyser_reponse(brut: dict, metier: Metier) -> list[Candidat]:
             ("ville", tags.get("addr:city", "")),
             ("telephone", _premiere(tags, _CLES_TELEPHONE)),
             ("horaires", tags.get("opening_hours", "")),
+            ("latitude", str(element.get("lat") or element.get("center", {}).get("lat", ""))),
+            ("longitude", str(element.get("lon") or element.get("center", {}).get("lon", ""))),
         ):
             if valeur.strip():
                 faits.append(fait(champ, valeur.strip()))
