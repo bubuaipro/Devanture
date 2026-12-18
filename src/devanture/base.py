@@ -1,0 +1,77 @@
+"""Base SQLite : une ligne par entreprise, avec son statut, et ses faits sourcés.
+
+Chaque étape lit et écrit un statut. Tout est idempotent : relancer une étape ne crée
+pas de doublon, grâce aux contraintes UNIQUE et à `INSERT ... ON CONFLICT`.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from devanture.modeles import Candidat
+
+# Statuts successifs d'une entreprise. Les étapes suivantes en ajouteront.
+SOURCEE = "sourcée"
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS entreprises (
+    id INTEGER PRIMARY KEY,
+    cle TEXT NOT NULL UNIQUE,
+    nom TEXT NOT NULL,
+    metier TEXT NOT NULL,
+    statut TEXT NOT NULL,
+    cree_le TEXT NOT NULL DEFAULT (datetime('now')),
+    maj_le TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS faits (
+    id INTEGER PRIMARY KEY,
+    entreprise_id INTEGER NOT NULL REFERENCES entreprises(id),
+    champ TEXT NOT NULL,
+    valeur TEXT NOT NULL,
+    source TEXT NOT NULL,
+    url_source TEXT NOT NULL,
+    releve_le TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (entreprise_id, champ, valeur, source)
+);
+"""
+
+
+def ouvrir(chemin: Path | str) -> sqlite3.Connection:
+    """Ouvre la base (la crée au besoin) et applique le schéma."""
+    if str(chemin) != ":memory:":
+        Path(chemin).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(chemin)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.executescript(_SCHEMA)
+    return conn
+
+
+def enregistrer_candidat(conn: sqlite3.Connection, candidat: Candidat) -> bool:
+    """Ajoute ou met à jour une entreprise et ses faits. Renvoie True si elle est nouvelle.
+
+    Une entreprise déjà connue garde son statut : une étape plus avancée n'est jamais
+    ramenée en arrière par un nouveau sourcing.
+    """
+    deja_la = conn.execute("SELECT id FROM entreprises WHERE cle = ?", (candidat.cle,)).fetchone()
+    conn.execute(
+        """
+        INSERT INTO entreprises (cle, nom, metier, statut) VALUES (?, ?, ?, ?)
+        ON CONFLICT (cle) DO UPDATE SET nom = excluded.nom, maj_le = datetime('now')
+        """,
+        (candidat.cle, candidat.nom, candidat.metier, SOURCEE),
+    )
+    (entreprise_id,) = conn.execute(
+        "SELECT id FROM entreprises WHERE cle = ?", (candidat.cle,)
+    ).fetchone()
+    conn.executemany(
+        """
+        INSERT OR IGNORE INTO faits (entreprise_id, champ, valeur, source, url_source)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        [(entreprise_id, f.champ, f.valeur, f.source, f.url_source) for f in candidat.faits],
+    )
+    conn.commit()
+    return deja_la is None

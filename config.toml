@@ -1,0 +1,31 @@
+# Réglages de Devanture : zone, métiers, plafonds. Rien de tout ça ne va dans le code.
+
+[zone]
+nom = "Île-de-France"
+# Code ISO 3166-2 de la région, utilisé pour délimiter la recherche OpenStreetMap.
+iso = "FR-IDF"
+departements = ["75", "77", "78", "91", "92", "93", "94", "95"]
+
+# Métiers de la phase 0 (décision n° 5 du PRD).
+[[metiers]]
+cle = "coiffeur"
+libelle = "Coiffeur"
+osm_tags = [["shop", "hairdresser"]]
+naf = ["96.02A"]
+
+[[metiers]]
+cle = "plombier"
+libelle = "Plombier-chauffagiste"
+osm_tags = [["craft", "plumber"], ["craft", "hvac"]]
+naf = ["43.22A"]
+
+[plafonds]
+dossiers_par_semaine = 5
+requetes_par_seconde = 1
+pages_par_site = 5
+
+[audit]
+seuil = 45
+
+[chemins]
+base = "data/devanture.sqlite"

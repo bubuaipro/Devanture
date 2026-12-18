@@ -6,3 +6,28 @@ Le projet est en **phase 0** : prouver que ça se vend avec 20 maquettes et un e
 
 - [PRD.md](PRD.md) : objectifs, cible, offre, parcours et décisions ouvertes.
 - [CLAUDE.md](CLAUDE.md) : règles de travail et règles non négociables (sources ouvertes uniquement, aucun envoi automatique, budget 0 €).
+
+## Installation
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+```
+
+## Utilisation
+
+```bash
+# Cherche dans OpenStreetMap les coiffeurs d'Île-de-France avec un e-mail et sans site,
+# et les enregistre dans data/devanture.sqlite (relançable sans doublon).
+python -m devanture sourcer --metier coiffeur
+```
+
+Zone, métiers et plafonds se règlent dans `config.toml`.
+
+## Vérifications
+
+```bash
+ruff check .
+pytest
+```
