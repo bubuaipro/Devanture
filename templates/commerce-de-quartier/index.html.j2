@@ -78,6 +78,32 @@ a { color: inherit; }
 .a-completer p { margin: 0; }
 .photos { min-height: 14rem; display: grid; place-items: center; text-align: center; }
 
+.bande { margin: 0; }
+.bande img {
+  display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover;
+  background: var(--teinte);
+}
+.bande figcaption { padding: .5rem 0 0; font-size: .8125rem; color: var(--discret); }
+.bande figcaption a { text-decoration: none; }
+.bande figcaption a:hover { text-decoration: underline; }
+
+.pastille {
+  display: inline-block; margin: .75rem 0 0; padding: .35rem .8rem;
+  border-radius: 999px; background: var(--teinte); color: var(--accent);
+  font-size: .875rem; font-weight: 600;
+}
+.liste-fantome { list-style: none; margin: 0; padding: 0; }
+.fantome {
+  display: flex; justify-content: space-between; align-items: center; gap: 2rem;
+  padding: 1.1rem 0; border-bottom: 1px solid var(--trait);
+}
+.fantome:first-child { border-top: 1px solid var(--trait); }
+.fantome span {
+  display: block; height: .7rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--texte) 12%, var(--fond));
+}
+.fantome span:last-child { width: 3.5rem; flex: none; }
+
 .pied { padding: 2rem 0 3rem; border-top: 1px solid var(--trait); color: var(--discret); font-size: .875rem; }
 .pied p { margin: 0 0 .5rem; }
 
@@ -85,6 +111,7 @@ a { color: inherit; }
   .accueil { padding: 4.5rem 0 5rem; }
   .accueil .conteneur { grid-template-columns: 7fr 4fr; gap: 4rem; align-items: center; }
   .section .conteneur { grid-template-columns: 4fr 8fr; gap: 4rem; }
+  .bande img { aspect-ratio: 21 / 9; }
 }
 </style>
 </head>
@@ -134,16 +161,30 @@ a { color: inherit; }
     </div>
   </section>
 
+  {% if photo %}
+  <figure class="bande">
+    <img src="{{ photo.src }}" srcset="{{ photo.srcset }}" sizes="100vw"
+         width="{{ photo.largeur }}" height="{{ photo.hauteur }}"
+         alt="{{ photo.alt }}" loading="lazy" decoding="async">
+    <figcaption class="conteneur"><a href="{{ photo.url_source }}">{{ photo.credit }}</a></figcaption>
+  </figure>
+  {% endif %}
+
   <section class="section" aria-labelledby="titre-prestations">
     <div class="conteneur">
-      <h2 id="titre-prestations">Prestations et tarifs</h2>
-      <div class="a-completer">
-        <strong>À compléter</strong>
-        <p>La liste des prestations et leurs tarifs, avec le salon.</p>
+      <div>
+        <h2 id="titre-prestations">Prestations et tarifs</h2>
+        <p class="pastille">À compléter ensemble : vos prestations et vos tarifs</p>
       </div>
+      <ul class="liste-fantome" aria-hidden="true">
+        {% for largeur in [62, 48, 70, 54] %}
+        <li class="fantome"><span style="width: {{ largeur }}%"></span><span></span></li>
+        {% endfor %}
+      </ul>
     </div>
   </section>
 
+  {% if not photo %}
   <section class="section" aria-labelledby="titre-salon">
     <div class="conteneur">
       <h2 id="titre-salon">Le salon</h2>
@@ -152,6 +193,7 @@ a { color: inherit; }
       </div>
     </div>
   </section>
+  {% endif %}
 
   <section class="section" aria-labelledby="titre-venir">
     <div class="conteneur">

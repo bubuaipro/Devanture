@@ -231,3 +231,52 @@ def test_maquette_de_bout_en_bout(tmp_path, monkeypatch, capsys, reponse_overpas
     assert cli.commande_maquette(cli.argparse.Namespace(config=namespace.config, id=1)) == 0
     assert base.jeton_maquette(conn, 1) == jeton
     assert json.loads(fiche.chemin_fiche(config.chemin_dossiers, 1).read_text("utf-8"))
+
+
+def test_maquette_avec_photo_de_bout_en_bout(tmp_path, monkeypatch, capsys, reponse_overpass):
+    from datetime import date
+
+    from devanture import base
+    from devanture.brief import fiche
+    from devanture.config import charger_config
+    from devanture.mockup import polices
+
+    _preparer(tmp_path, monkeypatch, reponse_overpass)
+    texte = (tmp_path / "config.toml").read_text(encoding="utf-8")
+    texte = texte.replace('photos = "assets/photos"', f'photos = "{tmp_path / "photos"}"')
+    (tmp_path / "config.toml").write_text(texte, encoding="utf-8")
+    dossier = tmp_path / "photos" / "coiffeur"
+    dossier.mkdir(parents=True)
+    (dossier / "photo.toml").write_text(
+        'auteur = "user123"\nsource = "Unsplash"\nurl_source = "https://unsplash.com/x"\n'
+        'licence = "Licence Unsplash"\nalt = "Ciseaux"\nratio = [16, 9]\n'
+        '[fichiers]\n800 = "a-800.webp"\n1600 = "a-1600.webp"\n',
+        encoding="utf-8",
+    )
+    for nom in ("a-800.webp", "a-1600.webp"):
+        (dossier / nom).write_bytes(b"0" * 100)
+
+    config = charger_config(tmp_path / "config.toml")
+    conn = base.ouvrir(config.chemin_base)
+    monkeypatch.setattr(cli, "load_dotenv", lambda: None)
+    monkeypatch.setenv("DEVANTURE_EXPEDITEUR_NOM", "Prénom Fictif")
+    monkeypatch.setenv("DEVANTURE_EXPEDITEUR_EMAIL", "expediteur@exemple.invalid")
+    monkeypatch.setattr(polices, "preparer", lambda *a, **k: "")
+    nouvelle = fiche.construire(1, "coiffeur", base.faits_de(conn, 1))
+    nouvelle["editorial"] = {
+        "famille": "commerce-de-quartier",
+        "palette": {"fond": "#faf6f0", "texte": "#23302b", "accent": "#a3452c"},
+        "typographies": {"titre": "Fraunces", "texte": "Figtree"},
+        "titre": "Votre salon de coiffure",
+        "sous_titre": "Sur rendez-vous.",
+        "appel_action": "Appeler le salon",
+    }
+    fiche.ecrire(nouvelle, config.chemin_dossiers)
+    base.changer_statut(conn, 1, base.FICHE_PRETE)
+
+    namespace = cli.argparse.Namespace(config=tmp_path / "config.toml", id=None)
+    capsys.readouterr()
+    assert cli.commande_maquette(namespace, date(2026, 12, 18)) == 0, capsys.readouterr().out
+    jeton = base.jeton_maquette(conn, 1)
+    assert (config.chemin_site / jeton / "photos" / "a-1600.webp").exists()
+    assert "user123" in (config.chemin_site / jeton / "index.html").read_text("utf-8")

@@ -23,7 +23,7 @@ from devanture.ai import claude
 from devanture.brief import controles, fiche
 from devanture.config import CONFIG_PAR_DEFAUT, charger_config
 from devanture.mockup import controles as controles_maquette
-from devanture.mockup import generation, polices
+from devanture.mockup import generation, photos, polices
 from devanture.mockup.generation import Expediteur
 from devanture.sourcing import osm
 from devanture.sourcing.dedoublonnage import dedoublonner
@@ -219,7 +219,9 @@ def commande_maquette(args: argparse.Namespace, aujourd_hui: date | None = None)
     familles_polices = list(dict.fromkeys(donnees["editorial"]["typographies"].values()))
     polices_css = polices.preparer(familles_polices, dossier / "polices", config.chemin_polices)
     libelle = config.metier(ligne["metier"]).libelle
-    html = generation.rendre(donnees, libelle, expediteur, polices_css, aujourd_hui)
+    photo = photos.charger(config.chemin_photos, ligne["metier"])
+    ctx_photo = photos.copier(photo, dossier) if photo else None
+    html = generation.rendre(donnees, libelle, expediteur, polices_css, aujourd_hui, ctx_photo)
     (dossier / "index.html").write_text(html, encoding="utf-8")
     generation.preparer_site(config.chemin_site)
 
@@ -228,6 +230,8 @@ def commande_maquette(args: argparse.Namespace, aujourd_hui: date | None = None)
     autorises += [ctx["cree_le"], ctx["expire_le"]]
     if ctx["telephone"]:
         autorises.append(ctx["telephone"]["affichage"])
+    if ctx_photo:
+        autorises.append(ctx_photo["credit"])
     for _jours, heures in ctx["horaires"] or []:
         autorises.append(heures)
     erreurs = controles_maquette.erreurs_maquette(html, dossier, autorises)

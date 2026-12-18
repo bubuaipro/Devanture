@@ -50,7 +50,13 @@ def nouveau_jeton() -> str:
     return secrets.token_urlsafe(12)
 
 
-def contexte(fiche: dict, metier: str, expediteur: Expediteur, aujourd_hui: date) -> dict:
+def contexte(
+    fiche: dict,
+    metier: str,
+    expediteur: Expediteur,
+    aujourd_hui: date,
+    photo: dict | None = None,
+) -> dict:
     faits = fiche["faits"]
 
     def valeur(champ: str) -> str:
@@ -78,11 +84,17 @@ def contexte(fiche: dict, metier: str, expediteur: Expediteur, aujourd_hui: date
         "lien_suppression": f"mailto:{expediteur.email}?subject={sujet}",
         "cree_le": date_fr(aujourd_hui),
         "expire_le": date_fr(aujourd_hui + DUREE_DE_VIE),
+        "photo": photo,
     }
 
 
 def rendre(
-    fiche: dict, metier: str, expediteur: Expediteur, polices_css: str, aujourd_hui: date
+    fiche: dict,
+    metier: str,
+    expediteur: Expediteur,
+    polices_css: str,
+    aujourd_hui: date,
+    photo: dict | None = None,
 ) -> str:
     env = Environment(
         loader=FileSystemLoader(GABARITS),
@@ -94,7 +106,7 @@ def rendre(
     famille = fiche["editorial"]["famille"]
     gabarit = env.get_template(f"{famille}/index.html.j2")
     return gabarit.render(
-        polices_css=polices_css, **contexte(fiche, metier, expediteur, aujourd_hui)
+        polices_css=polices_css, **contexte(fiche, metier, expediteur, aujourd_hui, photo)
     )
 
 

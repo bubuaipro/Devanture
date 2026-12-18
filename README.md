@@ -53,6 +53,19 @@ python -m devanture bilan
 Zone, métiers et plafonds se règlent dans `config.toml`. Le nom et l'e-mail
 d'expéditeur vont dans `.env` (voir `.env.example`), jamais dans Git.
 
+## Photos d'illustration
+
+Une photo par métier, sans visage ni marque, libre de droits (Unsplash ou Pexels) :
+
+```bash
+pip install -e '.[outils]'
+python scripts/ajouter_photo.py coiffeur photo.jpg --auteur "Nom" --source Unsplash \
+    --url https://unsplash.com/photos/... --alt "Description de la photo"
+```
+
+La maquette l'affiche avec la légende « Photo d'illustration » et le crédit. Sans photo
+pour un métier, elle garde un cadre « À compléter ».
+
 ## Vérifications
 
 ```bash

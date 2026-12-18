@@ -11,6 +11,7 @@ dependencies = ["requests>=2.31", "jinja2>=3.1", "python-dotenv>=1.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5"]
+outils = ["pillow>=10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

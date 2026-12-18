@@ -30,6 +30,8 @@ def erreurs_maquette(html: str, dossier: Path, chiffres_autorises: list[str]) ->
         erreurs.append("JavaScript présent")
     if re.search(r"https?://fonts\.(googleapis|gstatic)\.com", html):
         erreurs.append("polices chargées depuis Google")
+    if re.search(r"<img\b", html, re.I) and "Photo d&#39;illustration" not in html:
+        erreurs.append("légende de la photo absente")
     if poids(dossier) > POIDS_MAX:
         erreurs.append(f"maquette trop lourde ({poids(dossier)} octets)")
 

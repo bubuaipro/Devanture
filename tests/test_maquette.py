@@ -157,3 +157,42 @@ def test_site_jamais_indexable(tmp_path):
 def test_jeton_aleatoire():
     jetons = {generation.nouveau_jeton() for _ in range(100)}
     assert len(jetons) == 100 and all(len(j) == 16 for j in jetons)
+
+
+PHOTO = {
+    "src": "photos/a-1600.webp",
+    "srcset": "photos/a-800.webp 800w, photos/a-1600.webp 1600w",
+    "alt": "Ciseaux et peigne posés sur une tablette",
+    "credit": "Photo d'illustration · Auteur Fictif / Unsplash",
+    "url_source": "https://unsplash.com/photos/fictive",
+    "largeur": 1600,
+    "hauteur": 900,
+}
+
+
+def test_bande_photo_avec_legende():
+    html = generation.rendre(fiche_demo(), "Coiffeur", EXPEDITEUR, "", date(2026, 12, 18), PHOTO)
+    assert 'srcset="photos/a-800.webp 800w, photos/a-1600.webp 1600w"' in html
+    assert 'width="1600" height="900"' in html
+    assert 'loading="lazy"' in html
+    assert "Photo d&#39;illustration · Auteur Fictif / Unsplash" in html
+
+
+def test_sans_photo_garde_le_cadre():
+    html = rendre(fiche_demo())
+    assert "<img" not in html
+    assert "Les photos du salon" in html
+
+
+def test_lignes_fantomes_sans_texte():
+    html = generation.rendre(fiche_demo(), "Coiffeur", EXPEDITEUR, "", date(2026, 12, 18), PHOTO)
+    assert html.count('class="fantome"') == 4
+    assert 'aria-hidden="true"' in html
+    assert "À compléter ensemble" in html
+    assert "Le salon</h2>" not in html
+
+
+def test_controle_refuse_une_image_sans_legende(tmp_path):
+    html = rendre(fiche_demo()).replace("</main>", '<img src="x.webp" alt=""></main>')
+    erreurs = controles.erreurs_maquette(html, tmp_path, ["1 Rue Imaginaire", "75000"])
+    assert "légende de la photo absente" in erreurs
