@@ -143,7 +143,12 @@ def commande_fiche(args: argparse.Namespace, executer=None) -> int:
         familles=", ".join(config.familles),
     )
     for essai in (1, 2):  # un second essai si l'IA ne respecte pas les contrôles
-        editorial = claude.demander_json(prompt, claude.SCHEMA_EDITORIAL, executer)
+        try:
+            editorial = claude.demander_json(prompt, claude.SCHEMA_EDITORIAL, executer)
+        except claude.ErreurClaude as exc:
+            # Limite Pro atteinte ou Claude Code absent : on s'arrête, la base est intacte.
+            print(f"Fiche non créée : {exc}")
+            return 8
         erreurs = controles.erreurs_editorial(editorial, config.familles)
         if not erreurs:
             break

@@ -164,3 +164,23 @@ def test_fiche_de_bout_en_bout(tmp_path, monkeypatch, capsys, reponse_overpass):
     ecrite = json.loads((config.chemin_dossiers / "1" / "fiche.json").read_text("utf-8"))
     assert ecrite["editorial"]["titre"] == "Votre coiffeur de quartier"
     assert base.entreprise(conn, 1)["statut"] == base.FICHE_PRETE
+
+
+def test_fiche_sans_claude_code_donne_un_message_clair(
+    tmp_path, monkeypatch, capsys, reponse_overpass
+):
+    from devanture import base
+    from devanture.ai import claude
+    from devanture.config import charger_config
+
+    _preparer(tmp_path, monkeypatch, reponse_overpass)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(claude.shutil, "which", lambda nom: None)
+    config = charger_config(tmp_path / "config.toml")
+    conn = base.ouvrir(config.chemin_base)
+    base.changer_statut(conn, 1, base.VERIFIEE)
+    namespace = cli.argparse.Namespace(config=tmp_path / "config.toml", id=None)
+    capsys.readouterr()
+    assert cli.commande_fiche(namespace) == 8
+    assert "introuvable" in capsys.readouterr().out
+    assert base.entreprise(conn, 1)["statut"] == base.VERIFIEE
