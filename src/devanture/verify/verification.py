@@ -1,7 +1,8 @@
 """Décide, pour chaque candidat, s'il est contactable, douteux ou exclu.
 
 Ordre des contrôles :
-1. retrouver l'entreprise au répertoire (nom + code postal, ou position) ;
+1. retrouver l'entreprise au répertoire : par nom et code postal, sinon par adresse et
+   métier, sinon autour de sa position ;
 2. l'exclure si elle est fermée, en diffusion partielle (règle 5) ou opposée à
    l'usage commercial de ses données ;
 3. vérifier que son activité correspond au métier ;
@@ -38,8 +39,13 @@ def verifier(
 ) -> Resultat:
     code_postal = candidat.valeur("code_postal")
     lat, lon = candidat.valeur("latitude"), candidat.valeur("longitude")
+    adresse = candidat.valeur("adresse")
     if code_postal:
         trouvees = recherche_entreprises.trouver(candidat.nom, code_postal, chercher)
+        if not trouvees and adresse:
+            trouvees = recherche_entreprises.trouver_par_adresse(
+                adresse, code_postal, metier.naf, chercher
+            )
     elif lat and lon:
         trouvees = recherche_entreprises.trouver_pres(candidat.nom, lat, lon, metier.naf, chercher)
     else:

@@ -9,7 +9,11 @@ from devanture.verify.verification import verifier
 
 
 def candidat(
-    emails=("contact@gmail.com",), code_postal="75000", nom="Salon Fictif", position=False
+    emails=("contact@gmail.com",),
+    code_postal="75000",
+    nom="Salon Fictif",
+    position=False,
+    adresse="",
 ):
     faits = [Fait("email", e, "OpenStreetMap", "u") for e in emails]
     if code_postal:
@@ -20,6 +24,8 @@ def candidat(
             Fait("longitude", "2.35", "OpenStreetMap", "u"),
         ]
     faits.append(Fait("ville", "Paris", "OpenStreetMap", "u"))
+    if adresse:
+        faits.append(Fait("adresse", adresse, "OpenStreetMap", "u"))
     return Candidat("osm:node/1", nom, "coiffeur", faits)
 
 
@@ -180,3 +186,37 @@ def test_prenom_du_dirigeant_dans_l_enseigne_ne_suffit_pas():
     assert not adresses.porte_le_nom_de_l_enseigne(
         "jean.d@gmail.com", "Coiffure Jean", ("Jean Dupont",)
     )
+
+
+def test_nom_different_retrouve_par_adresse_et_metier(config):
+    appels = []
+    au_nom_du_patron = resultat_api(
+        nom="JEAN DUPONT",
+        matching_etablissements=[
+            {"code_postal": "75000", "adresse": "1 RUE IMAGINAIRE 75000 PARIS"}
+        ],
+    )
+
+    def chercher(chemin, parametres):
+        appels.append(parametres)
+        if "activite_principale" in parametres:  # recherche par adresse
+            return {"results": [au_nom_du_patron]}
+        return {"results": [au_nom_du_patron]}  # le nom ne correspond pas
+
+    c = candidat(adresse="1 Rue Imaginaire")
+    r = verifier(c, config.metier("coiffeur"), chercher, AUCUN_DOMAINE)
+    assert r.statut == VERIFIEE
+    assert appels[1]["q"] == "1 Rue Imaginaire"
+
+
+def test_adresse_voisine_ne_suffit_pas(config):
+    # « 1 Rue Imaginaire » ne doit pas correspondre au « 11 RUE IMAGINAIRE ».
+    voisin = resultat_api(
+        nom="AUTRE",
+        matching_etablissements=[
+            {"code_postal": "75000", "adresse": "11 RUE IMAGINAIRE 75000 PARIS"}
+        ],
+    )
+    c = candidat(adresse="1 Rue Imaginaire")
+    r = verifier(c, config.metier("coiffeur"), api(voisin), AUCUN_DOMAINE)
+    assert r.motif == "introuvable au répertoire des entreprises"

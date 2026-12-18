@@ -110,6 +110,37 @@ def trouver(nom: str, code_postal: str, chercher: Chercher | None = None) -> lis
     ]
 
 
+def _a_l_adresse(resultat: dict, adresse: str) -> bool:
+    """Vrai si un établissement est à cette adresse (« 3 Rue Jouet » ~ « 3 RUE JOUET 94700 … »)."""
+    cible = normaliser(adresse)
+    etabs = [resultat.get("siege") or {}, *(resultat.get("matching_etablissements") or [])]
+    return bool(cible) and any(
+        normaliser(e.get("adresse") or "").startswith(cible + " ") for e in etabs
+    )
+
+
+def trouver_par_adresse(
+    adresse: str, code_postal: str, naf: tuple[str, ...], chercher: Chercher | None = None
+) -> list[Entreprise]:
+    """Entreprises du métier installées à cette adresse.
+
+    Sert quand le nom d'OpenStreetMap diffère du répertoire : un entrepreneur individuel y
+    est souvent enregistré à son propre nom (« Pascal Bruneau » pour « Ent. Bruneau P. »).
+    Même adresse et même activité : c'est une preuve suffisante.
+    """
+    chercher = chercher or _chercher
+    brut = chercher(
+        "search",
+        {
+            "q": adresse,
+            "code_postal": code_postal,
+            "activite_principale": ",".join(naf),
+            "per_page": 10,
+        },
+    )
+    return [_vers_entreprise(r) for r in brut.get("results", []) if _a_l_adresse(r, adresse)]
+
+
 def trouver_pres(
     nom: str, latitude: str, longitude: str, naf: tuple[str, ...], chercher: Chercher | None = None
 ) -> list[Entreprise]:
