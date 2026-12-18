@@ -11,6 +11,8 @@ import time
 from collections import Counter
 from pathlib import Path
 
+import requests
+
 from devanture import base
 from devanture.config import CONFIG_PAR_DEFAUT, charger_config
 from devanture.sourcing import osm
@@ -42,10 +44,17 @@ def commande_verifier(args: argparse.Namespace, attendre=time.sleep) -> int:
     candidats = [c for s in statuts for c in base.charger(conn, s, args.metier)]
     bilan: Counter[str] = Counter()
     motifs: Counter[str] = Counter()
+    derniere_erreur = ""
     for i, candidat in enumerate(candidats):
         if i:  # au plus N requêtes par seconde (config.toml)
             attendre(1 / config.requetes_par_seconde)
-        resultat = verifier(candidat, config.metier(candidat.metier))
+        try:
+            resultat = verifier(candidat, config.metier(candidat.metier))
+        except requests.RequestException as exc:
+            # Panne réseau passagère : l'entreprise garde son statut, on la refera.
+            bilan["erreur réseau, à relancer"] += 1
+            derniere_erreur = type(exc).__name__
+            continue
         candidat.faits = resultat.faits
         base.enregistrer_verification(
             conn, candidat, resultat.statut, resultat.motif, resultat.email_contact
@@ -53,16 +62,38 @@ def commande_verifier(args: argparse.Namespace, attendre=time.sleep) -> int:
         bilan[resultat.statut] += 1
         if resultat.motif:
             # Motif sans le nom de domaine, pour n'afficher aucune donnée de prospect.
-            motifs[
-                resultat.motif.split(" : ")[-1] if " : " in resultat.motif else resultat.motif
-            ] += 1
+            motifs[_motif_anonyme(resultat.motif)] += 1
     conn.close()
     print(
-        f"{len(candidats)} entreprises vérifiées : "
+        f"{len(candidats)} entreprises examinées : "
         + (", ".join(f"{n} {s}" for s, n in bilan.most_common()) or "aucune")
     )
     for motif, n in motifs.most_common():
         print(f"  {n} × {motif}")
+    if derniere_erreur:
+        print(f"Dernière erreur réseau : {derniere_erreur}. Relance la commande plus tard.")
+    return 0
+
+
+def _motif_anonyme(motif: str) -> str:
+    """« le domaine x.fr existe : site possible » -> « site possible » (aucun nom affiché)."""
+    return motif.split(" : ")[-1]
+
+
+def commande_bilan(args: argparse.Namespace) -> int:
+    config = charger_config(args.config)
+    conn = base.ouvrir(config.chemin_base)
+    lignes = conn.execute(
+        "SELECT metier, statut, motif FROM entreprises ORDER BY metier, statut"
+    ).fetchall()
+    conn.close()
+    par_statut = Counter((m, s) for m, s, _ in lignes)
+    par_motif = Counter((m, s, _motif_anonyme(motif)) for m, s, motif in lignes if motif)
+    for (metier, statut), n in sorted(par_statut.items()):
+        print(f"{metier} : {n} {statut}")
+        for (m, s, motif), k in par_motif.most_common():
+            if (m, s) == (metier, statut):
+                print(f"  {k} × {motif}")
     return 0
 
 
@@ -81,6 +112,9 @@ def main(argv: list[str] | None = None) -> int:
         "--revoir", action="store_true", help="Revérifier aussi les entreprises « à vérifier »"
     )
     p_verifier.set_defaults(fonction=commande_verifier)
+
+    p_bilan = sous.add_parser("bilan", help="Compter les entreprises par statut et motif")
+    p_bilan.set_defaults(fonction=commande_bilan)
 
     args = parser.parse_args(argv)
     return args.fonction(args)

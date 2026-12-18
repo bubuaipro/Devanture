@@ -41,7 +41,7 @@ def test_verifier_n_affiche_que_des_compteurs(tmp_path, monkeypatch, capsys, rep
     capsys.readouterr()
     assert cli.main([*args, "verifier"]) == 0
     sortie = capsys.readouterr().out
-    assert "2 entreprises vérifiées : 2 à vérifier" in sortie
+    assert "2 entreprises examinées : 2 à vérifier" in sortie
     assert "@" not in sortie and "Salon Fictif" not in sortie
 
 
@@ -52,3 +52,54 @@ def test_verifier_s_arrete_si_le_dns_ne_repond_pas(monkeypatch, capsys):
     config = str(Path(__file__).parent.parent / "config.toml")
     assert cli.main(["--config", config, "verifier"]) == 5
     assert "DNS" in capsys.readouterr().out
+
+
+def _preparer(tmp_path, monkeypatch, reponse_overpass):
+    from devanture.verify import domaines
+
+    config = (Path(__file__).parent.parent / "config.toml").read_text(encoding="utf-8")
+    config = config.replace('base = "data/devanture.sqlite"', f'base = "{tmp_path / "b.sqlite"}"')
+    (tmp_path / "config.toml").write_text(config, encoding="utf-8")
+    monkeypatch.setattr(osm, "_poster", lambda url, q: reponse_overpass)
+    monkeypatch.setattr(domaines, "_resout", lambda d: d == "data.gouv.fr")
+    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+    args = ["--config", str(tmp_path / "config.toml")]
+    cli.main([*args, "sourcer", "--metier", "coiffeur"])
+    return args
+
+
+def test_une_panne_reseau_laisse_l_entreprise_a_refaire(
+    tmp_path, monkeypatch, capsys, reponse_overpass
+):
+    import requests
+
+    from devanture.verify import recherche_entreprises
+
+    args = _preparer(tmp_path, monkeypatch, reponse_overpass)
+
+    def en_panne(chemin, parametres):
+        raise requests.ConnectionError("coupé")
+
+    monkeypatch.setattr(recherche_entreprises, "_chercher", en_panne)
+    capsys.readouterr()
+    assert cli.main([*args, "verifier"]) == 0
+    sortie = capsys.readouterr().out
+    assert "2 erreur réseau, à relancer" in sortie
+    assert "ConnectionError" in sortie
+
+    cli.main([*args, "bilan"])
+    bilan = capsys.readouterr().out
+    assert "coiffeur : 2 sourcée" in bilan  # seront refaites au prochain lancement
+
+
+def test_bilan_n_affiche_aucun_nom(tmp_path, monkeypatch, capsys, reponse_overpass):
+    from devanture.verify import recherche_entreprises
+
+    args = _preparer(tmp_path, monkeypatch, reponse_overpass)
+    monkeypatch.setattr(recherche_entreprises, "_chercher", lambda c, p: {"results": []})
+    cli.main([*args, "verifier"])
+    capsys.readouterr()
+    assert cli.main([*args, "bilan"]) == 0
+    sortie = capsys.readouterr().out
+    assert "coiffeur : 2 à vérifier" in sortie
+    assert "@" not in sortie and "Salon Fictif" not in sortie

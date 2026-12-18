@@ -30,6 +30,8 @@ python -m devanture sourcer --metier coiffeur
 python -m devanture verifier
 # Après une correction, revérifier aussi les « à vérifier » :
 python -m devanture verifier --revoir
+# Compter les entreprises par métier, statut et motif (aucun nom affiché) :
+python -m devanture bilan
 ```
 
 Zone, métiers et plafonds se règlent dans `config.toml`.
