@@ -32,6 +32,7 @@ class Config:
     chemin_dossiers: Path
     chemin_site: Path
     chemin_polices: Path
+    chemin_photos: Path
 
     def metier(self, cle: str) -> Metier:
         try:
@@ -68,4 +69,5 @@ def charger_config(chemin: Path = CONFIG_PAR_DEFAUT) -> Config:
         chemin_dossiers=Path(brut["chemins"]["dossiers"]),
         chemin_site=Path(brut["chemins"]["site"]),
         chemin_polices=Path(brut["chemins"]["polices"]),
+        chemin_photos=Path(brut["chemins"]["photos"]),
     )

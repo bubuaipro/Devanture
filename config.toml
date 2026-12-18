@@ -37,3 +37,5 @@ dossiers = "data/dossiers"
 # Racine du projet Cloudflare Pages commun à toutes les maquettes.
 site = "data/site"
 polices = "data/polices"
+# Photos d'illustration par métier, avec leur licence (règle 7).
+photos = "assets/photos"
