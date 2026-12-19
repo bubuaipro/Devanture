@@ -64,7 +64,21 @@ python scripts/ajouter_photo.py coiffeur photo.jpg --auteur "Nom" --source Unspl
 ```
 
 La maquette l'affiche avec la légende « Photo d'illustration » et le crédit. Sans photo
-pour un métier, elle garde un cadre « À compléter ».
+pour un métier, la section n'apparaît pas.
+
+## Identité de chaque maquette
+
+Chaque métier a une famille de mise en page (`templates/<famille>/`) :
+
+- **vitrine** (coiffeurs, commerces) : une devanture peinte, l'enseigne en lettres dorées ;
+- **plaque** (plombiers, artisans) : une plaque émaillée et le numéro d'appel en très grand.
+
+Dans sa famille, chaque entreprise reçoit une palette et une police de titre tirées de
+son identifiant, parmi des choix faits à la main dans `config.toml` (`[identites.*]`).
+Le tirage est stable : une entreprise garde la même identité d'une génération à l'autre.
+Pour ajouter une variante, ajoute une palette ou une police dans `config.toml` ; un test
+vérifie que chaque palette respecte le contraste AA. L'IA n'écrit que trois textes :
+titre, phrase d'accroche et libellé du bouton.
 
 ## Vérifications
 

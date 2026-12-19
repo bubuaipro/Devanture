@@ -90,7 +90,7 @@ Note sur 100, avec une justification lisible par critère :
 Prospect retenu sous 45/100. Seuil à régler en phase 0 en comparant 20 notes de l'IA à celles de Bastien.
 
 ### Maquette
-- Elle ne doit pas ressembler à un modèle générique : au moins 3 familles de mise en page, choisies selon le métier, avec palette et typographie adaptées.
+- Elle ne doit pas ressembler à un modèle générique : une famille de mise en page par type de métier (au moins 3 à terme ; 2 en phase 0 : « vitrine » pour les commerces, « plaque » pour les artisans), et dans chaque famille une palette et une police tirées de l'entreprise parmi des choix faits à la main (décidé le 19 décembre 2026).
 - Nom, métier et couleurs de l'entreprise ; photos libres de droits. Ni logo ni photo de l'entreprise sans son accord.
 - Aucun avis, chiffre, label ou ancienneté inventé. Information manquante : zone « à compléter ».
 - Bandeau visible : « Proposition non officielle réalisée par [nom], sans lien avec l'entreprise », avec lien de suppression.
