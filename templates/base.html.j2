@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>{{ nom }}, proposition de site</title>
+<style>
+{{ polices_css | safe }}
+:root {
+  --titre: "{{ typo.titre }}", Georgia, serif;
+  --corps: "{{ typo.texte }}", system-ui, sans-serif;
+{% block variables %}{% endblock %}
+  --discret: color-mix(in srgb, var(--encre) 70%, var(--papier));
+  --trait: color-mix(in srgb, var(--encre) 16%, var(--papier));
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--papier); color: var(--encre);
+  font: 1.0625rem/1.6 var(--corps); font-variant-numeric: lining-nums;
+}
+::selection { background: var(--marque); color: var(--papier); }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.conteneur { width: min(70rem, 100% - 2.5rem); margin-inline: auto; }
+.visuellement-cache {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Bandeau légal : sobre, lisible, jamais masqué (règle 8). */
+.bandeau { background: var(--papier); border-bottom: 1px solid var(--trait); font-size: .875rem; line-height: 1.45; }
+.bandeau p { margin: 0; padding: .65rem 0; color: var(--discret); }
+.bandeau a { color: var(--encre); font-weight: 700; }
+
+.section { padding: 3.5rem 0; }
+.section + .section { border-top: 1px solid var(--trait); }
+.section h2 {
+  font: 400 clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem)/1.1 var(--titre);
+  margin: 0 0 1.25rem; text-wrap: balance;
+}
+
+/* Photo d'illustration dans un cadre à la couleur de l'enseigne. */
+.cadre { margin: 0; }
+.cadre img {
+  display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover;
+  border: .75rem solid var(--marque); background: var(--marque);
+}
+.cadre figcaption { margin-top: .5rem; font-size: .8125rem; color: var(--discret); }
+.cadre figcaption a { text-decoration: none; }
+.cadre figcaption a:hover { text-decoration: underline; }
+
+/* Tarifs : une ardoise de prix à remplir avec le commerçant. */
+.ardoise { list-style: none; margin: 0; padding: 0; max-width: 40rem; }
+.ardoise li { display: flex; align-items: baseline; gap: .5rem; padding: .55rem 0; color: var(--discret); }
+.ardoise li::after { content: ""; order: 1; flex: 1; border-bottom: 2px dotted var(--trait); }
+.ardoise .prix { order: 2; }
+.ardoise-note { margin: 1rem 0 0; max-width: 40rem; }
+
+.venir p { margin: 0 0 .5rem; }
+
+.pied { padding: 2rem 0 3rem; border-top: 1px solid var(--trait); color: var(--discret); font-size: .875rem; }
+.pied p { margin: 0 0 .5rem; max-width: 70ch; }
+
+@media (min-width: 52rem) {
+  .cadre img { aspect-ratio: 16 / 9; }
+  .section-double { display: grid; grid-template-columns: 5fr 7fr; gap: 4rem; align-items: start; }
+}
+{% block style %}{% endblock %}
+</style>
+</head>
+<body>
+<div class="bandeau" role="note">
+  <div class="conteneur">
+    <p>Proposition non officielle réalisée par {{ expediteur.nom }}, sans lien avec {{ nom }}.
+    Cette page n'est pas référencée et sera supprimée le {{ expire_le }}.
+    <a href="{{ lien_suppression }}">Demander sa suppression</a></p>
+  </div>
+</div>
+
+{% block accueil %}{% endblock %}
+
+<main>
+  {% if photo %}
+  <section class="section" aria-label="Photo d'illustration">
+    <div class="conteneur">
+      <figure class="cadre">
+        <img src="{{ photo.src }}" srcset="{{ photo.srcset }}" sizes="(min-width: 70rem) 70rem, 100vw"
+             width="{{ photo.largeur }}" height="{{ photo.hauteur }}"
+             alt="{{ photo.alt }}" loading="lazy" decoding="async">
+        <figcaption><a href="{{ photo.url_source }}">{{ photo.credit }}</a></figcaption>
+      </figure>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="section" aria-labelledby="titre-tarifs">
+    <div class="conteneur section-double">
+      <h2 id="titre-tarifs">{% block titre_tarifs %}Prestations et tarifs{% endblock %}</h2>
+      <div>
+        <ul class="ardoise">
+          {% for _ in range(4) %}
+          <li><span>Prestation à compléter</span><span class="prix">€</span></li>
+          {% endfor %}
+        </ul>
+        <p class="ardoise-note">Cette liste se remplit avec vous : vos prestations, vos prix, dans vos mots.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section venir" aria-labelledby="titre-venir">
+    <div class="conteneur section-double">
+      <h2 id="titre-venir">{% block titre_venir %}Nous trouver{% endblock %}</h2>
+      <div>
+        <p>{% if adresse %}{{ adresse }}, {% endif %}{{ code_postal }} {{ ville }}</p>
+        {% if lien_carte %}<p><a href="{{ lien_carte }}">Voir sur la carte OpenStreetMap</a></p>{% endif %}
+        {% if telephone %}<p><a href="{{ telephone.lien }}">{{ telephone.affichage }}</a></p>{% endif %}
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="pied">
+  <div class="conteneur">
+    <p>Informations publiques issues {{ sources_texte }}. Données OpenStreetMap © contributeurs OpenStreetMap, licence ODbL.</p>
+    <p>Maquette réalisée le {{ cree_le }} par {{ expediteur.nom }}. Contact : <a href="mailto:{{ expediteur.email }}">{{ expediteur.email }}</a></p>
+  </div>
+</footer>
+</body>
+</html>

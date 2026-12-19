@@ -31,13 +31,14 @@ def _telecharger(url: str) -> bytes:
     return reponse.content
 
 
-def url_css(familles: list[str]) -> str:
-    morceaux = "&".join(f"family={quote_plus(f)}:wght@400;600" for f in familles)
+def url_css(familles: list[tuple[str, str]]) -> str:
+    """`familles` : (nom Google Fonts, graisses), ex. ("Atkinson Hyperlegible", "400;700")."""
+    morceaux = "&".join(f"family={quote_plus(f)}:wght@{poids}" for f, poids in familles)
     return f"{CSS_URL}?{morceaux}&display=swap"
 
 
 def preparer(
-    familles: list[str],
+    familles: list[tuple[str, str]],
     destination: Path,
     cache: Path,
     telecharger: Telecharger | None = None,

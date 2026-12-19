@@ -16,6 +16,7 @@ from urllib.parse import quote
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from devanture.mockup import formats
+from devanture.mockup.identite import Identite
 
 GABARITS = Path(__file__).resolve().parents[3] / "templates"
 DUREE_DE_VIE = timedelta(days=30)
@@ -53,6 +54,7 @@ def nouveau_jeton() -> str:
 def contexte(
     fiche: dict,
     metier: str,
+    identite: Identite,
     expediteur: Expediteur,
     aujourd_hui: date,
     photo: dict | None = None,
@@ -78,8 +80,8 @@ def contexte(
             formats.de(s) for s in sorted({f["source"] for f in faits.values()})
         ),
         "editorial": fiche["editorial"],
-        "palette": fiche["editorial"]["palette"],
-        "typo": fiche["editorial"]["typographies"],
+        "palette": identite.palette,
+        "typo": {"titre": identite.police_titre[0], "texte": identite.police_texte[0]},
         "expediteur": expediteur,
         "lien_suppression": f"mailto:{expediteur.email}?subject={sujet}",
         "cree_le": date_fr(aujourd_hui),
@@ -91,6 +93,7 @@ def contexte(
 def rendre(
     fiche: dict,
     metier: str,
+    identite: Identite,
     expediteur: Expediteur,
     polices_css: str,
     aujourd_hui: date,
@@ -103,10 +106,10 @@ def rendre(
         trim_blocks=True,
         lstrip_blocks=True,
     )
-    famille = fiche["editorial"]["famille"]
-    gabarit = env.get_template(f"{famille}/index.html.j2")
+    gabarit = env.get_template(f"{identite.famille}/index.html.j2")
     return gabarit.render(
-        polices_css=polices_css, **contexte(fiche, metier, expediteur, aujourd_hui, photo)
+        polices_css=polices_css,
+        **contexte(fiche, metier, identite, expediteur, aujourd_hui, photo),
     )
 
 

@@ -2,14 +2,13 @@
 
 Règle 6 : aucun avis, chiffre, label, certification ou ancienneté inventé. Les textes
 éditoriaux ne doivent donc contenir ni chiffre, ni promesse vérifiable.
-Qualité : contraste AA entre le texte et le fond, et entre l'accent et le fond.
+`contraste` sert aussi aux tests des palettes de config.toml.
 """
 
 from __future__ import annotations
 
 import re
 
-_HEX = re.compile(r"#[0-9a-fA-F]{6}")
 # Mots qui annoncent un fait invérifiable (avis, ancienneté, label, superlatif).
 _INTERDITS = re.compile(
     r"\b(avis|[ée]toiles?|note|clients? satisfaits?|depuis|ans|ann[ée]es?|exp[ée]rience|"
@@ -33,23 +32,9 @@ def contraste(a: str, b: str) -> float:
     return (clair + 0.05) / (sombre + 0.05)
 
 
-def erreurs_editorial(editorial: dict, familles: tuple[str, ...]) -> list[str]:
-    """Liste des problèmes ; vide si l'éditorial est acceptable."""
+def erreurs_editorial(editorial: dict) -> list[str]:
+    """Liste des problèmes ; vide si les textes sont acceptables."""
     erreurs: list[str] = []
-    if editorial.get("famille") not in familles:
-        erreurs.append(f"famille inconnue : {editorial.get('famille')!r}")
-
-    palette = editorial.get("palette") or {}
-    couleurs = {k: palette.get(k, "") for k in ("fond", "texte", "accent")}
-    mal_formees = [k for k, v in couleurs.items() if not _HEX.fullmatch(str(v))]
-    if mal_formees:
-        erreurs.append(f"couleurs mal formées : {', '.join(mal_formees)}")
-    else:
-        if contraste(couleurs["texte"], couleurs["fond"]) < 4.5:
-            erreurs.append("contraste texte/fond sous 4,5:1 (AA)")
-        if contraste(couleurs["accent"], couleurs["fond"]) < 3:
-            erreurs.append("contraste accent/fond sous 3:1 (AA, grands éléments)")
-
     for champ in TEXTES:
         texte = str(editorial.get(champ) or "").strip()
         if not texte:
@@ -59,6 +44,8 @@ def erreurs_editorial(editorial: dict, familles: tuple[str, ...]) -> list[str]:
             erreurs.append(f"{champ} trop long ({len(texte)} > {LONGUEURS_MAX[champ]})")
         if re.search(r"\d", texte):
             erreurs.append(f"{champ} contient un chiffre")
+        if "!" in texte:
+            erreurs.append(f"{champ} contient un point d'exclamation")
         trouve = _INTERDITS.search(texte)
         if trouve:
             erreurs.append(f"{champ} contient « {trouve.group(0)} », invérifiable")

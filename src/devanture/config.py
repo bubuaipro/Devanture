@@ -15,6 +15,16 @@ class Metier:
     libelle: str
     osm_tags: tuple[tuple[str, str], ...]
     naf: tuple[str, ...]
+    famille: str  # famille de mise en page de la maquette
+
+
+@dataclass(frozen=True)
+class Identites:
+    """Palettes et polices d'une famille de mise en page."""
+
+    palettes: tuple[dict[str, str], ...]
+    polices_titre: tuple[tuple[str, str], ...]  # (famille Google Fonts, graisses)
+    police_texte: tuple[str, str]
 
 
 @dataclass(frozen=True)
@@ -27,7 +37,7 @@ class Config:
     requetes_par_seconde: float
     pages_par_site: int
     seuil_audit: int
-    familles: tuple[str, ...]
+    identites: dict[str, Identites]
     chemin_base: Path
     chemin_dossiers: Path
     chemin_site: Path
@@ -52,6 +62,7 @@ def charger_config(chemin: Path = CONFIG_PAR_DEFAUT) -> Config:
             libelle=m["libelle"],
             osm_tags=tuple((k, v) for k, v in m["osm_tags"]),
             naf=tuple(m["naf"]),
+            famille=m["famille"],
         )
         for m in brut["metiers"]
     }
@@ -64,7 +75,14 @@ def charger_config(chemin: Path = CONFIG_PAR_DEFAUT) -> Config:
         requetes_par_seconde=brut["plafonds"]["requetes_par_seconde"],
         pages_par_site=brut["plafonds"]["pages_par_site"],
         seuil_audit=brut["audit"]["seuil"],
-        familles=tuple(brut["maquettes"]["familles"]),
+        identites={
+            famille: Identites(
+                palettes=tuple(i["palettes"]),
+                polices_titre=tuple((f, p) for f, p in i["polices_titre"]),
+                police_texte=(i["police_texte"][0], i["police_texte"][1]),
+            )
+            for famille, i in brut["identites"].items()
+        },
         chemin_base=Path(brut["chemins"]["base"]),
         chemin_dossiers=Path(brut["chemins"]["dossiers"]),
         chemin_site=Path(brut["chemins"]["site"]),

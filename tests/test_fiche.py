@@ -6,14 +6,9 @@ from devanture.ai import claude
 from devanture.brief import controles, fiche
 from devanture.modeles import Fait
 
-FAMILLES = ("commerce-de-quartier", "artisan-chantier", "atelier-createur")
-
 
 def editorial(**autres):
     e = {
-        "famille": "commerce-de-quartier",
-        "palette": {"fond": "#ffffff", "texte": "#1a1a1a", "accent": "#8a3b12"},
-        "typographies": {"titre": "Fraunces", "texte": "Inter"},
         "titre": "Votre coiffeur de quartier",
         "sous_titre": "Coupes, couleurs et coiffage, sur rendez-vous ou sans.",
         "appel_action": "Appeler le salon",
@@ -36,7 +31,7 @@ def test_la_fiche_ne_contient_que_des_faits_sources():
 
 
 def test_editorial_correct():
-    assert controles.erreurs_editorial(editorial(), FAMILLES) == []
+    assert controles.erreurs_editorial(editorial()) == []
 
 
 @pytest.mark.parametrize(
@@ -46,14 +41,12 @@ def test_editorial_correct():
         ({"sous_titre": "Plus de 20 ans d'expérience"}, "chiffre"),
         ({"sous_titre": "Noté par nos clients satisfaits"}, "invérifiable"),
         ({"appel_action": "Salon certifié, appelez"}, "certifié"),
-        ({"famille": "inconnue"}, "famille inconnue"),
-        ({"palette": {"fond": "#ffffff", "texte": "#cccccc", "accent": "#8a3b12"}}, "4,5:1"),
-        ({"palette": {"fond": "#fff", "texte": "#000000", "accent": "#000000"}}, "mal formées"),
+        ({"appel_action": "Appelez vite !"}, "exclamation"),
         ({"titre": "x" * 61}, "trop long"),
     ],
 )
 def test_editorial_refuse(changement, attendu):
-    erreurs = controles.erreurs_editorial(editorial(**changement), FAMILLES)
+    erreurs = controles.erreurs_editorial(editorial(**changement))
     assert any(attendu in e for e in erreurs), erreurs
 
 
@@ -88,6 +81,6 @@ def test_limite_atteinte_donne_une_erreur_claire(monkeypatch):
 
 def test_consigne_remplie():
     texte = claude.consigne(
-        "consigne_fiche.md", metier="Coiffeur", nom="Salon Fictif", ville="Paris", familles="a, b"
+        "consigne_fiche.md", metier="Coiffeur", nom="Salon Fictif", ville="Paris"
     )
     assert "Salon Fictif" in texte and "{" not in texte.split("Réponds")[0]

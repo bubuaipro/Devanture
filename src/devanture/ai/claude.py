@@ -18,27 +18,12 @@ DOSSIER = Path(__file__).parent
 SCHEMA_EDITORIAL = {
     "type": "object",
     "properties": {
-        "famille": {"type": "string"},
-        "palette": {
-            "type": "object",
-            "properties": {
-                "fond": {"type": "string"},
-                "texte": {"type": "string"},
-                "accent": {"type": "string"},
-            },
-            "required": ["fond", "texte", "accent"],
-        },
-        "typographies": {
-            "type": "object",
-            "properties": {"titre": {"type": "string"}, "texte": {"type": "string"}},
-            "required": ["titre", "texte"],
-        },
         "titre": {"type": "string"},
         "sous_titre": {"type": "string"},
         "appel_action": {"type": "string"},
         "justification": {"type": "string"},
     },
-    "required": ["famille", "palette", "typographies", "titre", "sous_titre", "appel_action"],
+    "required": ["titre", "sous_titre", "appel_action"],
 }
 
 

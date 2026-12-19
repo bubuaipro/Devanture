@@ -23,7 +23,7 @@ from devanture.ai import claude
 from devanture.brief import controles, fiche
 from devanture.config import CONFIG_PAR_DEFAUT, charger_config
 from devanture.mockup import controles as controles_maquette
-from devanture.mockup import generation, photos, polices
+from devanture.mockup import generation, identite, photos, polices
 from devanture.mockup.generation import Expediteur
 from devanture.sourcing import osm
 from devanture.sourcing.dedoublonnage import dedoublonner
@@ -148,7 +148,6 @@ def commande_fiche(args: argparse.Namespace, executer=None) -> int:
         metier=config.metier(ligne["metier"]).libelle,
         nom=nouvelle["faits"]["nom"]["valeur"],
         ville=nouvelle["faits"].get("ville", {}).get("valeur", "à compléter"),
-        familles=", ".join(config.familles),
     )
     for essai in (1, 2):  # un second essai si l'IA ne respecte pas les contrôles
         try:
@@ -157,7 +156,7 @@ def commande_fiche(args: argparse.Namespace, executer=None) -> int:
             # Limite Pro atteinte ou Claude Code absent : on s'arrête, la base est intacte.
             print(f"Fiche non créée : {exc}")
             return 8
-        erreurs = controles.erreurs_editorial(editorial, config.familles)
+        erreurs = controles.erreurs_editorial(editorial)
         if not erreurs:
             break
         print(f"Essai {essai} refusé : {'; '.join(erreurs)}")
@@ -216,16 +215,18 @@ def commande_maquette(args: argparse.Namespace, aujourd_hui: date | None = None)
     if dossier.exists():
         shutil.rmtree(dossier)
     dossier.mkdir(parents=True)
-    familles_polices = list(dict.fromkeys(donnees["editorial"]["typographies"].values()))
-    polices_css = polices.preparer(familles_polices, dossier / "polices", config.chemin_polices)
-    libelle = config.metier(ligne["metier"]).libelle
+    metier = config.metier(ligne["metier"])
+    ident = identite.choisir(ligne["cle"], metier.famille, config.identites[metier.famille])
+    polices_css = polices.preparer(ident.polices, dossier / "polices", config.chemin_polices)
     photo = photos.charger(config.chemin_photos, ligne["metier"])
     ctx_photo = photos.copier(photo, dossier) if photo else None
-    html = generation.rendre(donnees, libelle, expediteur, polices_css, aujourd_hui, ctx_photo)
+    html = generation.rendre(
+        donnees, metier.libelle, ident, expediteur, polices_css, aujourd_hui, ctx_photo
+    )
     (dossier / "index.html").write_text(html, encoding="utf-8")
     generation.preparer_site(config.chemin_site)
 
-    ctx = generation.contexte(donnees, libelle, expediteur, aujourd_hui)
+    ctx = generation.contexte(donnees, metier.libelle, ident, expediteur, aujourd_hui)
     autorises = [f["valeur"] for f in donnees["faits"].values()]
     autorises += [ctx["cree_le"], ctx["expire_le"]]
     if ctx["telephone"]:
@@ -250,7 +251,8 @@ def commande_maquette(args: argparse.Namespace, aujourd_hui: date | None = None)
     conn.close()
     print(
         f"Maquette de l'entreprise n° {ligne['id']} écrite dans {dossier / 'index.html'} "
-        f"({controles_maquette.poids(dossier) // 1024} Ko). Contrôles passés."
+        f"({controles_maquette.poids(dossier) // 1024} Ko, {ident.famille}, "
+        f"{ident.palette['nom']}, {ident.police_titre[0]}). Contrôles passés."
     )
     return 0
 
