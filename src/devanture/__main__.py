@@ -137,7 +137,8 @@ def commande_fiche(args: argparse.Namespace, executer=None) -> int:
     if ligne is None:
         print("Aucune entreprise à traiter.")
         return 0
-    if ligne["statut"] not in (base.VERIFIEE, base.FICHE_PRETE):
+    # Une fiche déjà prête ou maquettée peut être refaite (nouveaux textes).
+    if ligne["statut"] not in (base.VERIFIEE, base.FICHE_PRETE, base.MAQUETTE_PRETE):
         print(f"Entreprise n° {ligne['id']} au statut « {ligne['statut']} » : pas de fiche.")
         return 6
 

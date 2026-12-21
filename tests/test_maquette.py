@@ -250,3 +250,8 @@ def test_controle_refuse_une_image_sans_legende(tmp_path):
     html = rendre(fiche_demo()).replace("</main>", '<img src="x.webp" alt=""></main>')
     erreurs = controles.erreurs_maquette(html, tmp_path, ["1 Rue Imaginaire", "75000"])
     assert "légende de la photo absente" in erreurs
+
+
+def test_le_tiret_de_l_enseigne_ne_commence_jamais_une_ligne():
+    assert generation.enseigne("Salon Fictif - Coiffure") == "Salon Fictif\u00a0- Coiffure"
+    assert generation.enseigne("Saint-Maur Coiffure") == "Saint-Maur Coiffure"

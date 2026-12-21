@@ -7,6 +7,7 @@ suppression après 30 jours. Les données d'OpenStreetMap sont échappées par J
 
 from __future__ import annotations
 
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -51,6 +52,11 @@ def nouveau_jeton() -> str:
     return secrets.token_urlsafe(12)
 
 
+def enseigne(nom: str) -> str:
+    """Le tiret entre deux mots reste collé au premier : jamais en début de ligne."""
+    return re.sub(r"\s+([-–—])\s+", "\u00a0\\1 ", nom)
+
+
 def contexte(
     fiche: dict,
     metier: str,
@@ -69,6 +75,7 @@ def contexte(
     sujet = quote(f"Suppression de la maquette {nom}")
     return {
         "nom": nom,
+        "nom_enseigne": enseigne(nom),
         "metier": metier,
         "adresse": valeur("adresse"),
         "code_postal": valeur("code_postal"),

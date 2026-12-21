@@ -9,7 +9,7 @@ def test_sourcer_enregistre_et_n_affiche_aucune_donnee_personnelle(
 ):
     config = (Path(__file__).parent.parent / "config.toml").read_text(encoding="utf-8")
     chemin_base = tmp_path / "base.sqlite"
-    config = config.replace('base = "data/devanture.sqlite"', f'base = "{chemin_base}"')
+    config = config.replace('base = "data/devanture.sqlite"', f'base = "{chemin_base.as_posix()}"')
     (tmp_path / "config.toml").write_text(config, encoding="utf-8")
     monkeypatch.setattr(osm, "_poster", lambda url, q: reponse_overpass)
 
@@ -29,7 +29,9 @@ def test_verifier_n_affiche_que_des_compteurs(tmp_path, monkeypatch, capsys, rep
     from devanture.verify import domaines, recherche_entreprises
 
     config = (Path(__file__).parent.parent / "config.toml").read_text(encoding="utf-8")
-    config = config.replace('base = "data/devanture.sqlite"', f'base = "{tmp_path / "b.sqlite"}"')
+    config = config.replace(
+        'base = "data/devanture.sqlite"', f'base = "{(tmp_path / "b.sqlite").as_posix()}"'
+    )
     (tmp_path / "config.toml").write_text(config, encoding="utf-8")
     monkeypatch.setattr(osm, "_poster", lambda url, q: reponse_overpass)
     monkeypatch.setattr(recherche_entreprises, "_chercher", lambda c, p: {"results": []})
@@ -58,9 +60,13 @@ def _preparer(tmp_path, monkeypatch, reponse_overpass):
     from devanture.verify import domaines
 
     config = (Path(__file__).parent.parent / "config.toml").read_text(encoding="utf-8")
-    config = config.replace('base = "data/devanture.sqlite"', f'base = "{tmp_path / "b.sqlite"}"')
-    config = config.replace('dossiers = "data/dossiers"', f'dossiers = "{tmp_path / "dossiers"}"')
-    config = config.replace('site = "data/site"', f'site = "{tmp_path / "site"}"')
+    config = config.replace(
+        'base = "data/devanture.sqlite"', f'base = "{(tmp_path / "b.sqlite").as_posix()}"'
+    )
+    config = config.replace(
+        'dossiers = "data/dossiers"', f'dossiers = "{(tmp_path / "dossiers").as_posix()}"'
+    )
+    config = config.replace('site = "data/site"', f'site = "{(tmp_path / "site").as_posix()}"')
     (tmp_path / "config.toml").write_text(config, encoding="utf-8")
     monkeypatch.setattr(osm, "_poster", lambda url, q: reponse_overpass)
     monkeypatch.setattr(domaines, "_resout", lambda d: d == "data.gouv.fr")
@@ -243,7 +249,9 @@ def test_maquette_avec_photo_de_bout_en_bout(tmp_path, monkeypatch, capsys, repo
 
     _preparer(tmp_path, monkeypatch, reponse_overpass)
     texte = (tmp_path / "config.toml").read_text(encoding="utf-8")
-    texte = texte.replace('photos = "assets/photos"', f'photos = "{tmp_path / "photos"}"')
+    texte = texte.replace(
+        'photos = "assets/photos"', f'photos = "{(tmp_path / "photos").as_posix()}"'
+    )
     (tmp_path / "config.toml").write_text(texte, encoding="utf-8")
     dossier = tmp_path / "photos" / "coiffeur"
     dossier.mkdir(parents=True)
