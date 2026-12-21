@@ -12,7 +12,7 @@ import os
 import shutil
 import time
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import requests
@@ -25,6 +25,7 @@ from devanture.config import CONFIG_PAR_DEFAUT, charger_config
 from devanture.mockup import controles as controles_maquette
 from devanture.mockup import generation, identite, photos, polices, publication
 from devanture.mockup.generation import Expediteur
+from devanture.outreach import gmail, message
 from devanture.sourcing import osm
 from devanture.sourcing.dedoublonnage import dedoublonner
 from devanture.verify import domaines
@@ -149,6 +150,128 @@ def commande_retirer(args: argparse.Namespace, executer=None, aujourd_hui=None) 
         print(f"Entreprise n° {args.id} : aucune maquette en ligne.")
         return 6
     return commande_publier(args, executer, aujourd_hui)
+
+
+def _source_email(conn, entreprise_id: int, email: str) -> tuple[str, str] | None:
+    """Source publiée de l'adresse (règle 4) : sans elle, pas de message."""
+    for fait in base.faits_de(conn, entreprise_id):
+        if fait.champ == "email" and fait.valeur.strip().lower() == email.strip().lower():
+            return fait.source, fait.url_source
+    return None
+
+
+def commande_brouillons(args: argparse.Namespace, ouvrir=None, aujourd_hui=None) -> int:
+    """Un brouillon Gmail par maquette en ligne. Rien n'est envoyé (règle 2)."""
+    config = charger_config(args.config)
+    expediteur = _expediteur()
+    mot_de_passe = os.environ.get("DEVANTURE_GMAIL_MOT_DE_PASSE_APPLI", "").replace(" ", "")
+    if expediteur is None or not mot_de_passe:
+        print(
+            "Renseigne DEVANTURE_EXPEDITEUR_NOM, DEVANTURE_EXPEDITEUR_EMAIL et "
+            "DEVANTURE_GMAIL_MOT_DE_PASSE_APPLI dans .env (voir .env.example)."
+        )
+        return 12
+    conn = base.ouvrir(config.chemin_base)
+    jour = aujourd_hui or date.today()
+    offre = message.Offre(config.offre_prix, config.offre_detail)
+    a_preparer = []
+    for ligne in base.sans_premier_message(conn)[: args.max]:
+        email = ligne["email_contact"]
+        if not email or base.est_opposee(conn, ligne["id"], email):  # règle 3
+            print(f"Entreprise n° {ligne['id']} : opposition ou adresse absente, ignorée.")
+            continue
+        source = _source_email(conn, ligne["id"], email)
+        if source is None:
+            print(f"Entreprise n° {ligne['id']} : adresse sans source, ignorée (règle 4).")
+            continue
+        faits = {f.champ: f.valeur for f in reversed(base.faits_de(conn, ligne["id"]))}
+        texte = message.corps(
+            nom=ligne["nom"],
+            ville=faits.get("ville", ""),
+            url=ligne["url"],
+            expire_le=generation.date_fr(date.fromisoformat(ligne["expire_le"])),
+            email=email,
+            source_email=source[0],
+            url_source_email=source[1],
+            expediteur=expediteur,
+            offre=offre,
+        )
+        a_preparer.append(
+            (ligne["id"], email, message.construire(email, ligne["nom"], texte, expediteur))
+        )
+
+    if not a_preparer:
+        print("Aucun brouillon à préparer.")
+        return 0
+    try:
+        with gmail.Brouillons(
+            expediteur.email, mot_de_passe, ouvrir or gmail.imaplib.IMAP4_SSL
+        ) as b:
+            for entreprise_id, email, courriel in a_preparer:
+                b.deposer(courriel)
+                base.noter_message(conn, entreprise_id, "premier", email, jour.isoformat())
+                print(f"Entreprise n° {entreprise_id} : brouillon prêt dans Gmail.")
+    except gmail.ErreurGmail as exc:
+        print(f"Brouillons interrompus : {exc}")
+        return 13
+    print(f"{len(a_preparer)} brouillon(s) à relire puis envoyer depuis Gmail.")
+    return 0
+
+
+def commande_opposer(args: argparse.Namespace, executer=None, aujourd_hui=None) -> int:
+    """Refus d'une entreprise : définitif, et sa maquette est retirée (règles 3 et 8)."""
+    config = charger_config(args.config)
+    conn = base.ouvrir(config.chemin_base)
+    ligne = base.entreprise(conn, args.id)
+    if ligne is None:
+        print(f"Entreprise n° {args.id} inconnue.")
+        return 6
+    base.enregistrer_opposition(conn, args.id, ligne["email_contact"], args.note)
+    print(f"Entreprise n° {args.id} : opposition enregistrée, plus aucun message.")
+    jour = (aujourd_hui or date.today()).isoformat()
+    if base.retirer_maquette(conn, args.id, jour):
+        return commande_publier(args, executer, aujourd_hui)
+    return 0
+
+
+def commande_lot(args: argparse.Namespace) -> int:
+    """Sourcing, vérification, fiches, maquettes, mise en ligne et brouillons d'un métier."""
+    config = charger_config(args.config)
+    conn = base.ouvrir(config.chemin_base)
+    depuis = (date.today() - timedelta(days=7)).isoformat()
+    restant = config.dossiers_par_semaine - base.maquettes_creees_depuis(conn, depuis)
+    nombre = min(args.nombre, restant)
+    if nombre <= 0:
+        print(
+            f"Plafond atteint : {config.dossiers_par_semaine} maquettes par semaine (config.toml)."
+        )
+    commande_lancer(argparse.Namespace(config=args.config, metier=args.metier))
+
+    faites = 0
+    while faites < nombre:
+        suivante = conn.execute(
+            "SELECT id FROM entreprises WHERE statut = ? AND metier = ? ORDER BY id LIMIT 1",
+            (base.VERIFIEE, args.metier),
+        ).fetchone()
+        if suivante is None:
+            print("Plus d'entreprise vérifiée pour ce métier.")
+            break
+        code = commande_fiche(argparse.Namespace(config=args.config, id=suivante["id"]))
+        if code == 8:  # limite Claude Pro : on garde l'état et on s'arrête (règle 10)
+            break
+        if code != 0:
+            base.changer_statut(conn, suivante["id"], base.A_VERIFIER)
+            continue
+        if commande_maquette(argparse.Namespace(config=args.config, id=suivante["id"])) == 0:
+            faites += 1
+        else:
+            base.changer_statut(conn, suivante["id"], base.A_VERIFIER)
+
+    print(f"== {faites} nouvelle(s) maquette(s). Mise en ligne :")
+    if commande_publier(argparse.Namespace(config=args.config)) != 0:
+        return 11
+    print("== Brouillons :")
+    return commande_brouillons(argparse.Namespace(config=args.config, max=args.nombre))
 
 
 def commande_lancer(args: argparse.Namespace) -> int:
@@ -352,6 +475,22 @@ def main(argv: list[str] | None = None) -> int:
     p_retirer = sous.add_parser("retirer", help="Retirer une maquette sur demande")
     p_retirer.add_argument("--id", type=int, required=True, help="Numéro de l'entreprise")
     p_retirer.set_defaults(fonction=commande_retirer)
+
+    p_brouillons = sous.add_parser(
+        "brouillons", help="Préparer dans Gmail le message de chaque maquette en ligne"
+    )
+    p_brouillons.add_argument("--max", type=int, default=20, help="Nombre maximum (20)")
+    p_brouillons.set_defaults(fonction=commande_brouillons)
+
+    p_opposer = sous.add_parser("opposer", help="Enregistrer le refus d'une entreprise")
+    p_opposer.add_argument("--id", type=int, required=True, help="Numéro de l'entreprise")
+    p_opposer.add_argument("--note", default="", help="Comment le refus est arrivé")
+    p_opposer.set_defaults(fonction=commande_opposer)
+
+    p_lot = sous.add_parser("lot", help="Tout enchaîner pour un métier, jusqu'aux brouillons")
+    p_lot.add_argument("--metier", required=True, help="Clé du métier, ex. coiffeur")
+    p_lot.add_argument("--nombre", type=int, default=5, help="Maquettes à créer (5)")
+    p_lot.set_defaults(fonction=commande_lot)
 
     args = parser.parse_args(argv)
     return args.fonction(args)

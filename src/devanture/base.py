@@ -45,6 +45,22 @@ CREATE TABLE IF NOT EXISTS faits (
     UNIQUE (entreprise_id, champ, valeur, source)
 );
 
+-- Règle 3 : un refus est définitif. Une ligne par adresse e-mail ou entreprise refusée.
+CREATE TABLE IF NOT EXISTS oppositions (
+    valeur TEXT PRIMARY KEY,
+    note TEXT NOT NULL DEFAULT '',
+    le TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Brouillons créés : un premier message, une relance au plus (règle 3).
+CREATE TABLE IF NOT EXISTS messages (
+    entreprise_id INTEGER NOT NULL REFERENCES entreprises(id),
+    type TEXT NOT NULL CHECK (type IN ('premier', 'relance')),
+    destinataire TEXT NOT NULL,
+    cree_le TEXT NOT NULL,
+    PRIMARY KEY (entreprise_id, type)
+);
+
 -- Une maquette par entreprise : son adresse aléatoire et sa date de suppression.
 CREATE TABLE IF NOT EXISTS maquettes (
     entreprise_id INTEGER PRIMARY KEY REFERENCES entreprises(id),
@@ -244,3 +260,69 @@ def noter_publication(conn: sqlite3.Connection, entreprise_id: int, url: str) ->
     conn.execute("UPDATE maquettes SET url = ? WHERE entreprise_id = ?", (url, entreprise_id))
     conn.commit()
     changer_statut(conn, entreprise_id, EN_LIGNE)
+
+
+def _cles_opposition(entreprise_id: int, email: str) -> list[str]:
+    cles = [f"entreprise:{entreprise_id}"]
+    if email:
+        cles.append(f"email:{email.strip().lower()}")
+    return cles
+
+
+def est_opposee(conn: sqlite3.Connection, entreprise_id: int, email: str) -> bool:
+    cles = _cles_opposition(entreprise_id, email)
+    marques = ", ".join("?" for _ in cles)
+    requete = f"SELECT 1 FROM oppositions WHERE valeur IN ({marques})"
+    return conn.execute(requete, cles).fetchone() is not None
+
+
+def enregistrer_opposition(
+    conn: sqlite3.Connection, entreprise_id: int, email: str, note: str = ""
+) -> None:
+    """Le refus vaut pour l'entreprise et pour son adresse, définitivement."""
+    for cle in _cles_opposition(entreprise_id, email):
+        conn.execute("INSERT OR IGNORE INTO oppositions (valeur, note) VALUES (?, ?)", (cle, note))
+    conn.execute(
+        "UPDATE entreprises SET statut = ?, motif = ?, maj_le = datetime('now') WHERE id = ?",
+        (EXCLUE, "opposition au démarchage", entreprise_id),
+    )
+    conn.commit()
+
+
+def message_existe(conn: sqlite3.Connection, entreprise_id: int, type_: str) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM messages WHERE entreprise_id = ? AND type = ?", (entreprise_id, type_)
+        ).fetchone()
+        is not None
+    )
+
+
+def noter_message(
+    conn: sqlite3.Connection, entreprise_id: int, type_: str, destinataire: str, cree_le: str
+) -> None:
+    conn.execute(
+        "INSERT INTO messages (entreprise_id, type, destinataire, cree_le) VALUES (?, ?, ?, ?)",
+        (entreprise_id, type_, destinataire, cree_le),
+    )
+    conn.commit()
+
+
+def sans_premier_message(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Entreprises dont la maquette est en ligne et qui n'ont pas encore de brouillon."""
+    return conn.execute(
+        """
+        SELECT e.id, e.nom, e.metier, e.email_contact, m.url, m.expire_le
+        FROM entreprises e JOIN maquettes m ON m.entreprise_id = e.id
+        WHERE e.statut = ? AND m.url != '' AND NOT EXISTS (
+            SELECT 1 FROM messages WHERE entreprise_id = e.id AND type = 'premier')
+        ORDER BY e.id
+        """,
+        (EN_LIGNE,),
+    ).fetchall()
+
+
+def maquettes_creees_depuis(conn: sqlite3.Connection, depuis: str) -> int:
+    return conn.execute("SELECT COUNT(*) FROM maquettes WHERE cree_le >= ?", (depuis,)).fetchone()[
+        0
+    ]

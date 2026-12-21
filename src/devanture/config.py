@@ -45,6 +45,8 @@ class Config:
     chemin_photos: Path
     chemin_publication: Path
     projet_pages: str
+    offre_prix: str
+    offre_detail: str
 
     def metier(self, cle: str) -> Metier:
         try:
@@ -92,4 +94,6 @@ def charger_config(chemin: Path = CONFIG_PAR_DEFAUT) -> Config:
         chemin_photos=Path(brut["chemins"]["photos"]),
         chemin_publication=Path(brut["chemins"]["publication"]),
         projet_pages=brut["publication"]["projet"],
+        offre_prix=brut["offre"]["prix"],
+        offre_detail=brut["offre"].get("detail", ""),
     )

@@ -51,6 +51,14 @@ python -m devanture maquette
 python -m devanture publier
 # Retirer tout de suite la maquette d'une entreprise qui le demande :
 python -m devanture retirer --id 2
+# Ranger dans Gmail un brouillon par maquette en ligne (jamais envoyé : tu relis et
+# tu cliques sur « Envoyer ») :
+python -m devanture brouillons
+# Une entreprise refuse : refus définitif, maquette retirée et site republié :
+python -m devanture opposer --id 2 --note "réponse non merci"
+# Tout enchaîner pour un métier, du sourcing aux brouillons (plafond hebdomadaire
+# dans config.toml) :
+python -m devanture lot --metier coiffeur --nombre 5
 # Compter les entreprises par métier, statut et motif (aucun nom affiché) :
 python -m devanture bilan
 ```
@@ -71,6 +79,16 @@ envoie le dossier `data/publication`, qui ne contient que les maquettes valables
 maquette est servie sur `https://<projet>.pages.dev/<adresse aléatoire>/`, en `noindex`.
 Cloudflare garde chaque ancien déploiement à sa propre adresse : `publier` les supprime,
 pour qu'une maquette retirée ne reste lisible nulle part.
+
+## Brouillons Gmail
+
+Le code range les messages dans les Brouillons de Gmail par IMAP, qui ne sait pas
+envoyer. Il faut un mot de passe d'application Google (validation en deux étapes
+activée), créé sur https://myaccount.google.com/apppasswords et copié dans `.env`
+(`DEVANTURE_GMAIL_MOT_DE_PASSE_APPLI`). Le message est un gabarit fixe en texte brut
+(`templates/messages/premier.txt.j2`) : expéditeur, origine de l'adresse, lien de la
+maquette, prix (`[offre]` dans `config.toml`) et comment refuser. Aucun pixel de suivi.
+Avant chaque brouillon, la liste d'opposition est vérifiée.
 
 ## Photos d'illustration
 

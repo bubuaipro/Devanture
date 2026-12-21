@@ -121,3 +121,8 @@ publication = "data/publication"
 [publication]
 # Projet Cloudflare Pages : les maquettes sont servies sur <projet>.pages.dev/<jeton>/.
 projet = "devanture-maquettes"
+
+[offre]
+# Prix annoncé dans le premier message : à changer ici, sans toucher au code.
+prix = "149 €"
+detail = "nom de domaine compris la première année"

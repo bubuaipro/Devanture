@@ -53,6 +53,8 @@ Tarifs de lancement, réservés aux 3 premiers clients :
 - À mesurer : part des entreprises avec un e-mail publié, par segment ; temps par maquette, part des limites Pro consommée, réponses, ventes, motifs de refus.
 
 ### Phase 1 : automatiser jusqu'à la relecture
+> 21 décembre 2026 : Bastien lance la phase 1 et une partie de la phase 2 (commande `lot`, brouillons Gmail, oppositions), avec une offre de lancement à 149 €, nom de domaine compris la première année. La relance n'est pas encore codée.
+
 Sourcing, vérification, audit, maquette et message tournent seuls une fois par semaine. Bastien valide, corrige ou rejette chaque dossier.
 
 ### Phase 2 : automatiser l'envoi et le suivi
