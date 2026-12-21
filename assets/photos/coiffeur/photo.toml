@@ -1,0 +1,10 @@
+auteur = "dwi rina"
+source = "Unsplash"
+url_source = "https://unsplash.com/fr/photos/lunettes-a-monture-noire-a-cote-dun-stylo-noir-sjjvyTFsnW8"
+licence = "Licence Unsplash"
+alt = "Ciseaux, peigne et rasoir posés sur une tablette en bois"
+ratio = [16, 9]
+
+[fichiers]
+800 = "coiffeur-800.webp"
+1600 = "coiffeur-1600.webp"
