@@ -255,3 +255,16 @@ def test_controle_refuse_une_image_sans_legende(tmp_path):
 def test_le_tiret_de_l_enseigne_ne_commence_jamais_une_ligne():
     assert generation.enseigne("Salon Fictif - Coiffure") == "Salon Fictif\u00a0- Coiffure"
     assert generation.enseigne("Saint-Maur Coiffure") == "Saint-Maur Coiffure"
+
+
+def test_carte_openstreetmap_centree_sur_l_entreprise():
+    html = rendre(fiche_demo(latitude="48.8123", longitude="2.2345"))
+    assert '<iframe class="carte" src="https://www.openstreetmap.org/export/embed.html' in html
+    assert "marker=48.812300,2.234500" in html
+    assert 'loading="lazy"' in html and 'title="Carte OpenStreetMap : Salon Fictif"' in html
+
+
+def test_sans_coordonnees_pas_de_carte():
+    assert "<iframe" not in rendre(fiche_demo())
+    assert generation.carte("", "2.3") is None
+    assert generation.carte("123", "2.3") is None

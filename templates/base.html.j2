@@ -59,6 +59,7 @@ a { color: inherit; text-underline-offset: .2em; }
 .ardoise-note { margin: 1rem 0 0; max-width: 40rem; }
 
 .venir p { margin: 0 0 .5rem; }
+.carte { display: block; width: 100%; height: 20rem; margin-top: 1.25rem; border: 1px solid var(--trait); }
 
 .pied { padding: 2rem 0 3rem; border-top: 1px solid var(--trait); color: var(--discret); font-size: .875rem; }
 .pied p { margin: 0 0 .5rem; max-width: 70ch; }
@@ -114,8 +115,13 @@ a { color: inherit; text-underline-offset: .2em; }
       <h2 id="titre-venir">{% block titre_venir %}Nous trouver{% endblock %}</h2>
       <div>
         <p>{% if adresse %}{{ adresse }}, {% endif %}{{ code_postal }} {{ ville }}</p>
-        {% if lien_carte %}<p><a href="{{ lien_carte }}">Voir sur la carte OpenStreetMap</a></p>{% endif %}
+        {% if carte %}<p><a href="{{ carte.lien }}">Agrandir la carte</a></p>
+        {% elif lien_carte %}<p><a href="{{ lien_carte }}">Voir sur la carte OpenStreetMap</a></p>{% endif %}
         {% if telephone %}<p><a href="{{ telephone.lien }}">{{ telephone.affichage }}</a></p>{% endif %}
+        {% if carte %}
+        <iframe class="carte" src="{{ carte.src }}" title="Carte OpenStreetMap : {{ nom }}"
+                loading="lazy" referrerpolicy="no-referrer"></iframe>
+        {% endif %}
       </div>
     </div>
   </section>

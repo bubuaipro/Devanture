@@ -259,6 +259,11 @@ def commande_maquette(args: argparse.Namespace, aujourd_hui: date | None = None)
         print(f"Entreprise n° {ligne['id']} sans fiche prête : pas de maquette.")
         return 6
     donnees = json.loads(chemin.read_text(encoding="utf-8"))
+    # Une fiche faite avant l'ajout de la carte n'a pas les coordonnées : on les reprend
+    # en base, sans relancer l'IA.
+    for champ, fait in fiche.faits_affichables(base.faits_de(conn, ligne["id"])).items():
+        if champ in ("latitude", "longitude"):
+            donnees["faits"].setdefault(champ, fait)
 
     aujourd_hui = aujourd_hui or date.today()
     jeton = base.jeton_maquette(conn, ligne["id"]) or generation.nouveau_jeton()

@@ -57,6 +57,27 @@ def enseigne(nom: str) -> str:
     return re.sub(r"\s+([-–—])\s+", "\u00a0\\1 ", nom)
 
 
+def carte(latitude: str, longitude: str) -> dict | None:
+    """Carte OpenStreetMap intégrée (iframe), centrée sur l'entreprise, avec un marqueur.
+
+    L'iframe charge la carte depuis openstreetmap.org : la maquette elle-même reste sans
+    JavaScript, et la carte n'est chargée que si l'on descend jusqu'à elle.
+    """
+    try:
+        lat, lon = float(latitude), float(longitude)
+    except ValueError:
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    d_lat, d_lon = 0.0025, 0.004  # environ 550 m de large : la rue et ses voisines
+    bbox = f"{lon - d_lon:.5f},{lat - d_lat:.5f},{lon + d_lon:.5f},{lat + d_lat:.5f}"
+    return {
+        "src": "https://www.openstreetmap.org/export/embed.html"
+        f"?bbox={bbox}&layer=mapnik&marker={lat:.6f},{lon:.6f}",
+        "lien": f"https://www.openstreetmap.org/?mlat={lat:.6f}&mlon={lon:.6f}#map=18/{lat:.6f}/{lon:.6f}",
+    }
+
+
 def contexte(
     fiche: dict,
     metier: str,
@@ -76,6 +97,7 @@ def contexte(
     return {
         "nom": nom,
         "nom_enseigne": enseigne(nom),
+        "carte": carte(valeur("latitude"), valeur("longitude")),
         "metier": metier,
         "adresse": valeur("adresse"),
         "code_postal": valeur("code_postal"),
