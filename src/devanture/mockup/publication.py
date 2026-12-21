@@ -28,7 +28,8 @@ class ErreurPublication(RuntimeError):
 
 def executer_wrangler(arguments: list[str]) -> str:
     """Lance `npx wrangler …` et renvoie sa sortie ; erreur claire si Node manque."""
-    npx = shutil.which("npx")
+    # Sous Windows, « npx » seul peut désigner le script PowerShell, bloqué par défaut.
+    npx = shutil.which("npx.cmd") or shutil.which("npx")
     if npx is None:
         raise ErreurPublication("npx introuvable : installe Node.js (https://nodejs.org).")
     resultat = subprocess.run(
