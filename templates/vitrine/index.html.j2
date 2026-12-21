@@ -48,12 +48,12 @@
 .horaires h2 { font-size: 1.25rem; font-family: var(--corps); font-weight: 700; margin: 0 0 .75rem; }
 .horaires dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .4rem 1.25rem; }
 .horaires dt { color: color-mix(in srgb, var(--sur-vitre) 78%, var(--vitre)); }
-.horaires dd { margin: 0; font-weight: 700; }
+.horaires dd { margin: 0; font-weight: 700; white-space: nowrap; }
 .horaires .adresse { margin: 1.25rem 0 0; font-style: normal; }
 @media (min-width: 52rem) {
   .devanture { padding: 1.25rem; }
   .enseigne { padding: 2.2rem 2rem 1.8rem; }
-  .vitres { grid-template-columns: 7fr 4fr; gap: 1.25rem; }
+  .vitres { grid-template-columns: 3fr 2fr; gap: 1.25rem; }
   .vitre { padding: 3rem 2.75rem; }
 }
 {% endblock %}
