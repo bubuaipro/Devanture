@@ -12,7 +12,8 @@ Réponds avec :
   avec les mots d'un habitant du quartier. L'enseigne affiche déjà le nom, le métier
   et la ville juste au-dessus : ne les répète pas dans le titre.
 - `sous_titre` : 140 caractères maximum. Une phrase utile : comment prendre contact.
-- `appel_action` : 30 caractères maximum, un verbe d'action, par exemple « Appeler le salon ».
+- `appel_action` : 30 caractères maximum, un verbe d'action, par exemple « Prendre rendez-vous » pour un salon
+  ou « Appeler » pour un artisan. Le bouton compose le numéro de téléphone.
 - `justification` : une phrase sur tes choix, pour Bastien.
 
 Interdits : tout chiffre, avis, note, ancienneté, années d'expérience, label,
