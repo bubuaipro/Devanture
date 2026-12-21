@@ -18,6 +18,8 @@ A_VERIFIER = "à vérifier"  # doute : Bastien tranche à la main
 EXCLUE = "exclue"  # définitif, avec un motif
 FICHE_PRETE = "fiche prête"  # fiche validée, prête pour la maquette
 MAQUETTE_PRETE = "maquette prête"  # maquette générée et contrôlée, à relire
+EN_LIGNE = "maquette en ligne"  # publiée sur Cloudflare Pages, lien prêt pour le message
+MAQUETTE_SUPPRIMEE = "maquette supprimée"  # expirée ou retirée sur demande (règle 8)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS entreprises (
@@ -55,8 +57,14 @@ CREATE TABLE IF NOT EXISTS maquettes (
 
 # Colonnes ajoutées après la première version : ajoutées aux bases existantes.
 _COLONNES_AJOUTEES = {
-    "motif": "TEXT NOT NULL DEFAULT ''",
-    "email_contact": "TEXT NOT NULL DEFAULT ''",
+    "entreprises": {
+        "motif": "TEXT NOT NULL DEFAULT ''",
+        "email_contact": "TEXT NOT NULL DEFAULT ''",
+    },
+    "maquettes": {
+        "url": "TEXT NOT NULL DEFAULT ''",
+        "supprimee_le": "TEXT NOT NULL DEFAULT ''",
+    },
 }
 
 
@@ -68,10 +76,11 @@ def ouvrir(chemin: Path | str) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(_SCHEMA)
-    existantes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(entreprises)")}
-    for colonne, definition in _COLONNES_AJOUTEES.items():
-        if colonne not in existantes:
-            conn.execute(f"ALTER TABLE entreprises ADD COLUMN {colonne} {definition}")
+    for table, colonnes in _COLONNES_AJOUTEES.items():
+        existantes = {ligne["name"] for ligne in conn.execute(f"PRAGMA table_info({table})")}
+        for colonne, definition in colonnes.items():
+            if colonne not in existantes:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {colonne} {definition}")
     conn.commit()
     return conn
 
@@ -188,8 +197,50 @@ def enregistrer_maquette(
         """
         INSERT INTO maquettes (entreprise_id, jeton, cree_le, expire_le) VALUES (?, ?, ?, ?)
         ON CONFLICT (entreprise_id) DO UPDATE SET cree_le = excluded.cree_le,
-            expire_le = excluded.expire_le
+            expire_le = excluded.expire_le, supprimee_le = ''
         """,
         (entreprise_id, jeton, cree_le, expire_le),
     )
     conn.commit()
+
+
+def maquettes_valables(conn: sqlite3.Connection, aujourd_hui: str) -> list[sqlite3.Row]:
+    """Maquettes à garder en ligne : ni supprimées, ni arrivées à expiration."""
+    return conn.execute(
+        "SELECT entreprise_id, jeton FROM maquettes"
+        " WHERE supprimee_le = '' AND expire_le > ? ORDER BY entreprise_id",
+        (aujourd_hui,),
+    ).fetchall()
+
+
+def maquettes_a_supprimer(conn: sqlite3.Connection, aujourd_hui: str) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT entreprise_id, jeton FROM maquettes"
+        " WHERE supprimee_le = '' AND expire_le <= ? ORDER BY entreprise_id",
+        (aujourd_hui,),
+    ).fetchall()
+
+
+def retirer_maquette(conn: sqlite3.Connection, entreprise_id: int, aujourd_hui: str) -> bool:
+    """Demande de suppression : la maquette expire aujourd'hui. Faux si elle n'existe pas."""
+    curseur = conn.execute(
+        "UPDATE maquettes SET expire_le = ? WHERE entreprise_id = ? AND supprimee_le = ''",
+        (aujourd_hui, entreprise_id),
+    )
+    conn.commit()
+    return curseur.rowcount == 1
+
+
+def noter_suppression(conn: sqlite3.Connection, entreprise_id: int, aujourd_hui: str) -> None:
+    conn.execute(
+        "UPDATE maquettes SET supprimee_le = ?, url = '' WHERE entreprise_id = ?",
+        (aujourd_hui, entreprise_id),
+    )
+    conn.commit()
+    changer_statut(conn, entreprise_id, MAQUETTE_SUPPRIMEE)
+
+
+def noter_publication(conn: sqlite3.Connection, entreprise_id: int, url: str) -> None:
+    conn.execute("UPDATE maquettes SET url = ? WHERE entreprise_id = ?", (url, entreprise_id))
+    conn.commit()
+    changer_statut(conn, entreprise_id, EN_LIGNE)

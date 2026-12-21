@@ -115,3 +115,9 @@ site = "data/site"
 polices = "data/polices"
 # Photos d'illustration par métier, avec leur licence (règle 7).
 photos = "assets/photos"
+# Copie des seules maquettes valables, envoyée telle quelle à Cloudflare Pages.
+publication = "data/publication"
+
+[publication]
+# Projet Cloudflare Pages : les maquettes sont servies sur <projet>.pages.dev/<jeton>/.
+projet = "devanture-maquettes"

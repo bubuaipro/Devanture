@@ -46,12 +46,31 @@ python -m devanture fiche
 # bandeau « Proposition non officielle », noindex, polices servies avec la page,
 # contrôles automatiques (aucun chiffre sans source, pas de JavaScript, moins de 1 Mo).
 python -m devanture maquette
+# Mettre en ligne les maquettes valables sur Cloudflare Pages et supprimer celles
+# qui ont 30 jours (site, anciens déploiements et copie locale) :
+python -m devanture publier
+# Retirer tout de suite la maquette d'une entreprise qui le demande :
+python -m devanture retirer --id 2
 # Compter les entreprises par métier, statut et motif (aucun nom affiché) :
 python -m devanture bilan
 ```
 
 Zone, métiers et plafonds se règlent dans `config.toml`. Le nom et l'e-mail
 d'expéditeur vont dans `.env` (voir `.env.example`), jamais dans Git.
+
+## Mise en ligne (Cloudflare Pages)
+
+Il faut Node.js et un compte Cloudflare gratuit (sans carte bancaire). Une seule fois :
+
+```bash
+npx wrangler@4 login
+```
+
+`publier` crée au besoin le projet `devanture-maquettes` (nom dans `config.toml`), puis
+envoie le dossier `data/publication`, qui ne contient que les maquettes valables. Chaque
+maquette est servie sur `https://<projet>.pages.dev/<adresse aléatoire>/`, en `noindex`.
+Cloudflare garde chaque ancien déploiement à sa propre adresse : `publier` les supprime,
+pour qu'une maquette retirée ne reste lisible nulle part.
 
 ## Photos d'illustration
 

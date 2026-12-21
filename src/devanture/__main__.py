@@ -23,7 +23,7 @@ from devanture.ai import claude
 from devanture.brief import controles, fiche
 from devanture.config import CONFIG_PAR_DEFAUT, charger_config
 from devanture.mockup import controles as controles_maquette
-from devanture.mockup import generation, identite, photos, polices
+from devanture.mockup import generation, identite, photos, polices, publication
 from devanture.mockup.generation import Expediteur
 from devanture.sourcing import osm
 from devanture.sourcing.dedoublonnage import dedoublonner
@@ -107,6 +107,50 @@ def commande_bilan(args: argparse.Namespace) -> int:
     return 0
 
 
+def commande_publier(args: argparse.Namespace, executer=None, aujourd_hui=None) -> int:
+    """Supprime les maquettes expirées puis publie les autres sur Cloudflare Pages."""
+    config = charger_config(args.config)
+    conn = base.ouvrir(config.chemin_base)
+    jour = (aujourd_hui or date.today()).isoformat()
+
+    a_supprimer = base.maquettes_a_supprimer(conn, jour)
+    valables = base.maquettes_valables(conn, jour)
+    try:
+        publication.assembler(
+            config.chemin_site, config.chemin_publication, [m["jeton"] for m in valables]
+        )
+        adresse = publication.deployer(
+            config.chemin_publication,
+            config.projet_pages,
+            executer or publication.executer_wrangler,
+        )
+    except publication.ErreurPublication as exc:
+        # Rien n'est noté comme publié ni supprimé : relancer `publier` suffit.
+        print(f"Publication interrompue : {exc}")
+        return 11
+
+    for m in a_supprimer:  # hors ligne maintenant : on efface aussi la copie locale
+        shutil.rmtree(config.chemin_site / m["jeton"], ignore_errors=True)
+        base.noter_suppression(conn, m["entreprise_id"], jour)
+    for m in valables:
+        url = f"https://{adresse}/{m['jeton']}/"
+        base.noter_publication(conn, m["entreprise_id"], url)
+        print(f"Entreprise n° {m['entreprise_id']} : {url}")
+    print(f"{len(valables)} maquette(s) en ligne, {len(a_supprimer)} supprimée(s).")
+    return 0
+
+
+def commande_retirer(args: argparse.Namespace, executer=None, aujourd_hui=None) -> int:
+    """Demande de suppression : retire la maquette tout de suite, puis republie."""
+    config = charger_config(args.config)
+    conn = base.ouvrir(config.chemin_base)
+    jour = (aujourd_hui or date.today()).isoformat()
+    if not base.retirer_maquette(conn, args.id, jour):
+        print(f"Entreprise n° {args.id} : aucune maquette en ligne.")
+        return 6
+    return commande_publier(args, executer, aujourd_hui)
+
+
 def commande_lancer(args: argparse.Namespace) -> int:
     """Enchaîne sourcer, verifier --revoir et bilan pour les métiers demandés."""
     config = charger_config(args.config)
@@ -138,7 +182,12 @@ def commande_fiche(args: argparse.Namespace, executer=None) -> int:
         print("Aucune entreprise à traiter.")
         return 0
     # Une fiche déjà prête ou maquettée peut être refaite (nouveaux textes).
-    if ligne["statut"] not in (base.VERIFIEE, base.FICHE_PRETE, base.MAQUETTE_PRETE):
+    if ligne["statut"] not in (
+        base.VERIFIEE,
+        base.FICHE_PRETE,
+        base.MAQUETTE_PRETE,
+        base.EN_LIGNE,
+    ):
         print(f"Entreprise n° {ligne['id']} au statut « {ligne['statut']} » : pas de fiche.")
         return 6
 
@@ -205,7 +254,8 @@ def commande_maquette(args: argparse.Namespace, aujourd_hui: date | None = None)
         print("Aucune entreprise à traiter.")
         return 0
     chemin = fiche.chemin_fiche(config.chemin_dossiers, ligne["id"])
-    if ligne["statut"] not in (base.FICHE_PRETE, base.MAQUETTE_PRETE) or not chemin.exists():
+    pretes = (base.FICHE_PRETE, base.MAQUETTE_PRETE, base.EN_LIGNE)
+    if ligne["statut"] not in pretes or not chemin.exists():
         print(f"Entreprise n° {ligne['id']} sans fiche prête : pas de maquette.")
         return 6
     donnees = json.loads(chemin.read_text(encoding="utf-8"))
@@ -288,6 +338,15 @@ def main(argv: list[str] | None = None) -> int:
     p_maquette = sous.add_parser("maquette", help="Générer la maquette d'une fiche prête")
     p_maquette.add_argument("--id", type=int, help="Numéro de l'entreprise")
     p_maquette.set_defaults(fonction=commande_maquette)
+
+    p_publier = sous.add_parser(
+        "publier", help="Mettre en ligne les maquettes et supprimer celles expirées"
+    )
+    p_publier.set_defaults(fonction=commande_publier)
+
+    p_retirer = sous.add_parser("retirer", help="Retirer une maquette sur demande")
+    p_retirer.add_argument("--id", type=int, required=True, help="Numéro de l'entreprise")
+    p_retirer.set_defaults(fonction=commande_retirer)
 
     args = parser.parse_args(argv)
     return args.fonction(args)
