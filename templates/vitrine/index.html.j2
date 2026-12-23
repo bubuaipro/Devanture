@@ -1,0 +1,98 @@
+{% extends "base.html.j2" %}
+
+{# Vitrine : la devanture peinte d'un commerce. Le bandeau d'enseigne porte le nom en
+   lettres dorées ; dessous, deux vitres séparées par un montant : à gauche l'accueil,
+   à droite les horaires, comme l'adhésif collé sur la porte. #}
+
+{% block variables %}
+  --boiserie: {{ palette.boiserie }};
+  --vitre: {{ palette.vitre }};
+  --dorure: {{ palette.dorure }};
+  --papier: {{ palette.papier }};
+  --encre: {{ palette.encre }};
+  --marque: var(--boiserie);
+  --focus: var(--dorure);
+  --sur-vitre: color-mix(in srgb, #fff 88%, var(--vitre));
+{% endblock %}
+
+{% block style %}
+.devanture { background: var(--boiserie); padding: .75rem; }
+.devanture .conteneur { width: min(70rem, 100%); }
+.enseigne {
+  margin: 0 0 .75rem; padding: 1.4rem 1rem 1.2rem; text-align: center;
+  border: 2px solid color-mix(in srgb, var(--dorure) 55%, var(--boiserie));
+  outline: 1px solid color-mix(in srgb, var(--dorure) 30%, var(--boiserie)); outline-offset: -8px;
+}
+.enseigne h1 {
+  margin: 0; color: var(--dorure); font: 400 clamp(2rem, 1.2rem + 4.2vw, 4.75rem)/1 var(--titre);
+  letter-spacing: .01em; text-wrap: balance;
+  text-shadow: 0 1px 0 color-mix(in srgb, #fff 35%, var(--dorure)), 0 2px 3px rgb(0 0 0 / .35);
+}
+.enseigne p { margin: .6rem 0 0; color: var(--dorure); font-size: .9375rem; letter-spacing: .04em; }
+.vitres { display: grid; gap: .75rem; }
+.vitre {
+  position: relative; background: var(--vitre); color: var(--sur-vitre); padding: 1.75rem 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--dorure) 25%, var(--boiserie));
+  background-image: linear-gradient(115deg, rgb(255 255 255 / .07) 0 18%, transparent 18% 26%, rgb(255 255 255 / .04) 26% 31%, transparent 31%);
+}
+.vitre h2 { font: 400 clamp(1.7rem, 1.3rem + 1.8vw, 2.6rem)/1.1 var(--titre); margin: 0 0 .9rem; color: #fff; text-wrap: balance; max-width: 18ch; }
+.vitre .chapo { margin: 0 0 1.5rem; max-width: 34rem; }
+.contact { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+.appel {
+  display: inline-block; background: var(--dorure); color: var(--encre); text-decoration: none;
+  font-weight: 700; font-size: .9375rem; padding: .7rem 1.1rem; border-radius: .25rem;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--dorure) 60%, #000);
+}
+.contact .numero { color: #fff; font-size: 1.125rem; text-decoration-color: var(--dorure); text-underline-offset: .25em; }
+.appel:hover { background: color-mix(in srgb, var(--dorure) 88%, #fff); }
+.horaires h2 { font-size: 1.25rem; font-family: var(--corps); font-weight: 700; margin: 0 0 .75rem; }
+.horaires dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .4rem 1.25rem; }
+.horaires dt { color: color-mix(in srgb, var(--sur-vitre) 78%, var(--vitre)); }
+.horaires dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.horaires .adresse { margin: 1.25rem 0 0; font-style: normal; }
+@media (min-width: 52rem) {
+  .devanture { padding: 1.25rem; }
+  .enseigne { padding: 2.2rem 2rem 1.8rem; }
+  .vitres { grid-template-columns: 3fr 2fr; gap: 1.25rem; }
+  .vitre { padding: 3rem 2.75rem; }
+}
+{% endblock %}
+
+{% block accueil %}
+<header class="devanture">
+  <div class="conteneur">
+    <div class="enseigne">
+      <h1>{{ nom_enseigne }}</h1>
+      <p>{{ metier }}{% if ville %} à {{ ville }}{% endif %}</p>
+    </div>
+    <div class="vitres">
+      <div class="vitre">
+        <h2>{{ editorial.titre }}</h2>
+        <p class="chapo">{{ editorial.sous_titre }}</p>
+        {% if telephone %}
+        <p class="contact">
+          <a class="appel" href="{{ telephone.lien }}">{{ editorial.appel_action }}</a>
+          <a class="numero" href="{{ telephone.lien }}">{{ telephone.affichage }}</a>
+        </p>
+        {% else %}
+        <p>Numéro de téléphone à compléter.</p>
+        {% endif %}
+      </div>
+      <div class="vitre horaires">
+        <h2>Horaires</h2>
+        {% if horaires %}
+        <dl>
+          {% for jours, heures in horaires %}<dt>{{ jours }}</dt><dd>{{ heures }}</dd>
+          {% endfor %}
+        </dl>
+        {% else %}
+        <p>Horaires à compléter.</p>
+        {% endif %}
+        <address class="adresse">{% if adresse %}{{ adresse }}<br>{% endif %}{{ code_postal }} {{ ville }}</address>
+      </div>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block titre_venir %}Venir {{ lieu }}{% endblock %}

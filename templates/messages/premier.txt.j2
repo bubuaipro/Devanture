@@ -1,0 +1,17 @@
+Bonjour,
+
+Je m'appelle {{ expediteur.nom }}. Je n'ai pas trouvé de site internet pour {{ nom }}{% if ville %}, à {{ ville }}{% endif %}, alors je vous en ai préparé un, à titre d'exemple, avec les informations publiques d'OpenStreetMap :
+
+{{ url }}
+
+Cette page n'est référencée nulle part et elle sera supprimée le {{ expire_le }}.
+
+Si elle vous plaît, je la complète avec vous (prestations, tarifs, photos) et je la mets en ligne à votre nom pour {{ offre.prix }}{% if offre.detail %}, {{ offre.detail }}{% endif %}. Il suffit de répondre à ce message.
+
+Bonne journée,
+
+{{ expediteur.nom }}
+{{ expediteur.email }}
+
+--
+Pourquoi ce message : votre adresse {{ email }} est publiée sur {{ source_email }} ({{ url_source_email }}). Si vous ne souhaitez plus recevoir de message de ma part, répondez simplement « non merci » : la maquette sera supprimée et je ne vous recontacterai pas.

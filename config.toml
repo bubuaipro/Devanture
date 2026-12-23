@@ -1,0 +1,167 @@
+# Réglages de Devanture : zone, métiers, plafonds. Rien de tout ça ne va dans le code.
+
+[zone]
+nom = "Île-de-France"
+# Code ISO 3166-2 de la région, utilisé pour délimiter la recherche OpenStreetMap.
+iso = "FR-IDF"
+departements = ["75", "77", "78", "91", "92", "93", "94", "95"]
+
+# Métiers de la phase 0 (décision n° 5 du PRD).
+[[metiers]]
+cle = "coiffeur"
+libelle = "Coiffeur"
+famille = "vitrine"
+lieu = "au salon"
+osm_tags = [["shop", "hairdresser"]]
+naf = ["96.02A"]
+
+[[metiers]]
+cle = "plombier"
+libelle = "Plombier-chauffagiste"
+famille = "plaque"
+osm_tags = [["craft", "plumber"], ["craft", "hvac"]]
+naf = ["43.22A"]
+
+# Ajoutés le 23 décembre 2026 à la demande de Bastien.
+[[metiers]]
+cle = "esthetique"
+libelle = "Institut de beauté"
+famille = "vitrine"
+lieu = "à l'institut"
+osm_tags = [["shop", "beauty"]]
+naf = ["96.02B"]
+
+[[metiers]]
+cle = "fleuriste"
+libelle = "Fleuriste"
+famille = "vitrine"
+lieu = "à la boutique"
+osm_tags = [["shop", "florist"]]
+naf = ["47.76Z"]
+
+[[metiers]]
+cle = "electricien"
+libelle = "Électricien"
+famille = "plaque"
+osm_tags = [["craft", "electrician"]]
+naf = ["43.21A"]
+
+[[metiers]]
+cle = "serrurier"
+libelle = "Serrurier"
+famille = "plaque"
+osm_tags = [["craft", "locksmith"], ["shop", "locksmith"]]
+naf = ["43.32B"]
+
+[plafonds]
+dossiers_par_semaine = 5
+requetes_par_seconde = 1
+pages_par_site = 5
+
+[audit]
+seuil = 45
+
+# Identités visuelles : chaque famille de mise en page a ses palettes et ses polices.
+# Chaque entreprise reçoit une combinaison tirée de son identifiant : toujours la même
+# pour elle, différente d'un voisin. Ajouter une palette multiplie les déclinaisons.
+
+# Vitrine : la devanture peinte d'un commerce, enseigne dorée sur boiserie.
+[identites.vitrine]
+polices_titre = [["Limelight", "400"], ["Rozha One", "400"], ["Yeseva One", "400"]]
+police_texte = ["Atkinson Hyperlegible", "400;700"]
+
+[[identites.vitrine.palettes]]
+nom = "vert wagon"
+boiserie = "#1f4d3d"
+vitre = "#12302a"
+dorure = "#d8b25c"
+papier = "#f7f7f4"
+encre = "#17221e"
+
+[[identites.vitrine.palettes]]
+nom = "bleu de Prusse"
+boiserie = "#1e3a5f"
+vitre = "#13263f"
+dorure = "#d9b866"
+papier = "#f6f7f8"
+encre = "#141c26"
+
+[[identites.vitrine.palettes]]
+nom = "sang de bœuf"
+boiserie = "#6b1f24"
+vitre = "#3f1215"
+dorure = "#e0bf6e"
+papier = "#f8f6f5"
+encre = "#231315"
+
+[[identites.vitrine.palettes]]
+nom = "laque noire"
+boiserie = "#222224"
+vitre = "#141416"
+dorure = "#cfae63"
+papier = "#f6f6f5"
+encre = "#1a1a1b"
+
+[[identites.vitrine.palettes]]
+nom = "ardoise et argent"
+boiserie = "#3c4a52"
+vitre = "#263037"
+dorure = "#d7dde0"
+papier = "#f5f6f6"
+encre = "#1b2226"
+
+# Plaque : la plaque émaillée de l'artisan, le numéro d'appel en grand.
+[identites.plaque]
+polices_titre = [["Big Shoulders Display", "800"], ["Saira Extra Condensed", "700"]]
+police_texte = ["Atkinson Hyperlegible", "400;700"]
+
+[[identites.plaque.palettes]]
+nom = "cobalt"
+email = "#1f48a3"
+papier = "#f6f7f9"
+encre = "#121a2b"
+
+[[identites.plaque.palettes]]
+nom = "vert émail"
+email = "#17663f"
+papier = "#f5f8f6"
+encre = "#10211a"
+
+[[identites.plaque.palettes]]
+nom = "rouge vif"
+email = "#a3261f"
+papier = "#f9f6f5"
+encre = "#231211"
+
+[[identites.plaque.palettes]]
+nom = "bleu canard"
+email = "#145a66"
+papier = "#f4f8f8"
+encre = "#0f2226"
+
+[chemins]
+base = "data/devanture.sqlite"
+dossiers = "data/dossiers"
+# Racine du projet Cloudflare Pages commun à toutes les maquettes.
+site = "data/site"
+polices = "data/polices"
+# Photos d'illustration par métier, avec leur licence (règle 7).
+photos = "assets/photos"
+# Copie des seules maquettes valables, envoyée telle quelle à Cloudflare Pages.
+publication = "data/publication"
+
+[publication]
+# Projet Cloudflare Pages : les maquettes sont servies sur <projet>.pages.dev/<jeton>/.
+projet = "devanture-maquettes"
+
+[offre]
+# Prix annoncé dans le premier message : à changer ici, sans toucher au code.
+prix = "149 €"
+detail = "nom de domaine compris la première année"
+
+[envoi]
+# Envoi automatique depuis le Gmail dédié (règle 2). Peu par jour : Gmail bloque
+# vite un compte neuf qui écrit en série à des inconnus.
+par_jour = 10
+relance_apres_jours = 5
+pause_secondes = 45

@@ -25,7 +25,7 @@ Par ordre de priorité :
 
 - **Zone :** Île-de-France. Toute la région dès la phase 0, pour trouver assez d'entreprises avec un e-mail publié.
 - **Métiers :** en phase 0, moitié artisans du bâtiment (secteur que Bastien connaît), moitié commerces avec vitrine (coiffeurs, garages, etc.), puis on garde le meilleur.
-- **Exclus :** chaînes et franchises, professions réglementées (santé, droit), entreprises fermées, entreprises en diffusion partielle au répertoire Sirene.
+- **Exclus :** chaînes et franchises, professions réglementées (santé, droit), entreprises fermées, entreprises en diffusion partielle au répertoire Sirene ou opposées à l'usage commercial de leurs données.
 
 ## 3. Offre et prix
 
@@ -53,10 +53,13 @@ Tarifs de lancement, réservés aux 3 premiers clients :
 - À mesurer : part des entreprises avec un e-mail publié, par segment ; temps par maquette, part des limites Pro consommée, réponses, ventes, motifs de refus.
 
 ### Phase 1 : automatiser jusqu'à la relecture
+> 21 décembre 2026 : Bastien lance la phase 1 et une partie de la phase 2 (commande `lot`, brouillons Gmail, oppositions), avec une offre de lancement à 149 €, nom de domaine compris la première année. La relance n'est pas encore codée.
+
 Sourcing, vérification, audit, maquette et message tournent seuls une fois par semaine. Bastien valide, corrige ou rejette chaque dossier.
 
 ### Phase 2 : automatiser l'envoi et le suivi
 Après validation du lot : création des brouillons Gmail que Bastien envoie, une relance maximum, traitement des oppositions.
+> 23 décembre 2026 : Bastien choisit l'envoi automatique depuis un Gmail gratuit dédié, 10 messages par jour au plus, une relance à J+5 sans réponse, arrêt de l'automate dès qu'une entreprise répond (règle 2 du CLAUDE.md modifiée).
 
 ### Phase 3 : livraison
 Passage d'une maquette validée à un site client : vraies photos, textes définitifs, domaine, mise en ligne, mentions légales.
@@ -90,7 +93,7 @@ Note sur 100, avec une justification lisible par critère :
 Prospect retenu sous 45/100. Seuil à régler en phase 0 en comparant 20 notes de l'IA à celles de Bastien.
 
 ### Maquette
-- Elle ne doit pas ressembler à un modèle générique : au moins 3 familles de mise en page, choisies selon le métier, avec palette et typographie adaptées.
+- Elle ne doit pas ressembler à un modèle générique : une famille de mise en page par type de métier (au moins 3 à terme ; 2 en phase 0 : « vitrine » pour les commerces, « plaque » pour les artisans), et dans chaque famille une palette et une police tirées de l'entreprise parmi des choix faits à la main (décidé le 19 décembre 2026).
 - Nom, métier et couleurs de l'entreprise ; photos libres de droits. Ni logo ni photo de l'entreprise sans son accord.
 - Aucun avis, chiffre, label ou ancienneté inventé. Information manquante : zone « à compléter ».
 - Bandeau visible : « Proposition non officielle réalisée par [nom], sans lien avec l'entreprise », avec lien de suppression.

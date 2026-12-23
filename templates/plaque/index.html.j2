@@ -1,0 +1,95 @@
+{% extends "base.html.j2" %}
+
+{# Plaque : la plaque émaillée d'un artisan. Le nom sur la plaque, puis le numéro
+   d'appel en très grand : c'est ce que cherche quelqu'un qui a une fuite. #}
+
+{% block variables %}
+  --email: {{ palette.email }};
+  --papier: {{ palette.papier }};
+  --encre: {{ palette.encre }};
+  --marque: var(--email);
+  --focus: var(--email);
+{% endblock %}
+
+{% block style %}
+.accueil { padding: 2rem 0 3rem; }
+.plaque {
+  background: var(--email); color: #fff; border-radius: 1.1rem; padding: 1.6rem 1.4rem;
+  outline: 2px solid #fff; outline-offset: -.6rem; text-align: center;
+  box-shadow: 0 1px 0 rgb(255 255 255 / .4) inset, 0 10px 24px -12px color-mix(in srgb, var(--email) 70%, #000);
+  position: relative;
+}
+.plaque::before, .plaque::after {
+  content: ""; position: absolute; top: 50%; width: .55rem; height: .55rem; border-radius: 50%;
+  background: color-mix(in srgb, var(--email) 40%, #fff); translate: 0 -50%;
+}
+.plaque::before { left: .95rem; }
+.plaque::after { right: .95rem; }
+.plaque h1 {
+  margin: 0; font: 800 clamp(2.1rem, 1.3rem + 4.4vw, 5rem)/.95 var(--titre);
+  text-transform: uppercase; letter-spacing: .02em; text-wrap: balance;
+}
+.plaque p { margin: .7rem 0 0; font-size: 1rem; }
+.appel-bloc { margin-top: 2.25rem; display: grid; gap: 1.25rem; }
+.appel-bloc h2 { font: 400 clamp(1.6rem, 1.3rem + 1.4vw, 2.3rem)/1.15 var(--titre); margin: 0; text-wrap: balance; max-width: 20ch; }
+.appel-bloc .chapo { margin: 0; max-width: 34rem; }
+.principal { display: grid; gap: 1.25rem; }
+.principal h2 { margin-top: .75rem; }
+.numero {
+  display: block; text-decoration: none; color: var(--email);
+  font: 800 clamp(2.6rem, 1.6rem + 6vw, 5.5rem)/1 var(--titre); font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+}
+.appel {
+  justify-self: start; display: inline-block; background: var(--email); color: #fff;
+  text-decoration: none; font-weight: 700; padding: .95rem 1.5rem; border-radius: .35rem;
+}
+.appel:hover { background: color-mix(in srgb, var(--email) 85%, #000); }
+.horaires { border-top: 1px solid var(--trait); padding-top: 1.25rem; }
+.horaires h3 { margin: 0 0 .6rem; font-size: 1.0625rem; }
+.horaires dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .35rem 1.25rem; }
+.horaires dt { color: var(--discret); }
+.horaires dd { margin: 0; font-weight: 700; white-space: nowrap; }
+@media (min-width: 52rem) {
+  .accueil { padding: 3rem 0 4rem; }
+  .plaque { padding: 2.6rem 3rem; }
+  .appel-bloc { grid-template-columns: 7fr 5fr; column-gap: 4rem; align-items: start; }
+}
+{% endblock %}
+
+{% block accueil %}
+<header class="accueil">
+  <div class="conteneur">
+    <div class="plaque">
+      <h1>{{ nom_enseigne }}</h1>
+      <p>{{ metier }}{% if ville %} à {{ ville }}{% endif %}</p>
+    </div>
+    <div class="appel-bloc">
+      <div class="principal">
+        {% if telephone %}
+        <a class="numero" href="{{ telephone.lien }}"><span class="visuellement-cache">Appeler le </span>{{ telephone.affichage }}</a>
+        <a class="appel" href="{{ telephone.lien }}">{{ editorial.appel_action }}</a>
+        {% else %}
+        <p>Numéro de téléphone à compléter.</p>
+        {% endif %}
+        <h2>{{ editorial.titre }}</h2>
+        <p class="chapo">{{ editorial.sous_titre }}</p>
+      </div>
+      <div class="horaires">
+        <h3>Horaires</h3>
+        {% if horaires %}
+        <dl>
+          {% for jours, heures in horaires %}<dt>{{ jours }}</dt><dd>{{ heures }}</dd>
+          {% endfor %}
+        </dl>
+        {% else %}
+        <p>Horaires à compléter.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block titre_tarifs %}Interventions et tarifs{% endblock %}
+{% block titre_venir %}Où nous joindre{% endblock %}
