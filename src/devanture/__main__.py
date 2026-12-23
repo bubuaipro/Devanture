@@ -25,7 +25,7 @@ from devanture.config import CONFIG_PAR_DEFAUT, charger_config
 from devanture.mockup import controles as controles_maquette
 from devanture.mockup import generation, identite, photos, polices, publication
 from devanture.mockup.generation import Expediteur
-from devanture.outreach import gmail, message
+from devanture.outreach import envoi, gmail, message
 from devanture.sourcing import osm
 from devanture.sourcing.dedoublonnage import dedoublonner
 from devanture.verify import domaines
@@ -176,29 +176,9 @@ def commande_brouillons(args: argparse.Namespace, ouvrir=None, aujourd_hui=None)
     offre = message.Offre(config.offre_prix, config.offre_detail)
     a_preparer = []
     for ligne in base.sans_premier_message(conn)[: args.max]:
-        email = ligne["email_contact"]
-        if not email or base.est_opposee(conn, ligne["id"], email):  # règle 3
-            print(f"Entreprise n° {ligne['id']} : opposition ou adresse absente, ignorée.")
-            continue
-        source = _source_email(conn, ligne["id"], email)
-        if source is None:
-            print(f"Entreprise n° {ligne['id']} : adresse sans source, ignorée (règle 4).")
-            continue
-        faits = {f.champ: f.valeur for f in reversed(base.faits_de(conn, ligne["id"]))}
-        texte = message.corps(
-            nom=ligne["nom"],
-            ville=faits.get("ville", ""),
-            url=ligne["url"],
-            expire_le=generation.date_fr(date.fromisoformat(ligne["expire_le"])),
-            email=email,
-            source_email=source[0],
-            url_source_email=source[1],
-            expediteur=expediteur,
-            offre=offre,
-        )
-        a_preparer.append(
-            (ligne["id"], email, message.construire(email, ligne["nom"], texte, expediteur))
-        )
+        courriel = _courriel(conn, ligne, expediteur, offre, "premier")
+        if courriel is not None:
+            a_preparer.append((ligne["id"], ligne["email_contact"], courriel))
 
     if not a_preparer:
         print("Aucun brouillon à préparer.")
@@ -215,6 +195,99 @@ def commande_brouillons(args: argparse.Namespace, ouvrir=None, aujourd_hui=None)
         print(f"Brouillons interrompus : {exc}")
         return 13
     print(f"{len(a_preparer)} brouillon(s) à relire puis envoyer depuis Gmail.")
+    return 0
+
+
+def _courriel(conn, ligne, expediteur, offre, modele: str):
+    """Message prêt à partir, ou None si l'entreprise ne doit pas être contactée."""
+    email = ligne["email_contact"]
+    if not email or base.est_opposee(conn, ligne["id"], email):  # règle 3
+        print(f"Entreprise n° {ligne['id']} : opposition ou adresse absente, ignorée.")
+        return None
+    source = _source_email(conn, ligne["id"], email)
+    if source is None:
+        print(f"Entreprise n° {ligne['id']} : adresse sans source, ignorée (règle 4).")
+        return None
+    faits = {f.champ: f.valeur for f in reversed(base.faits_de(conn, ligne["id"]))}
+    texte = message.corps(
+        nom=ligne["nom"],
+        ville=faits.get("ville", ""),
+        url=ligne["url"],
+        expire_le=generation.date_fr(date.fromisoformat(ligne["expire_le"])),
+        email=email,
+        source_email=source[0],
+        url_source_email=source[1],
+        expediteur=expediteur,
+        offre=offre,
+        modele=modele,
+    )
+    return message.construire(email, ligne["nom"], texte, expediteur, modele == "relance")
+
+
+def commande_envoyer(
+    args: argparse.Namespace,
+    ouvrir_smtp=None,
+    ouvrir_imap=None,
+    aujourd_hui=None,
+    attendre=time.sleep,
+) -> int:
+    """Repère les réponses, envoie les relances dues puis les premiers messages (règle 2)."""
+    config = charger_config(args.config)
+    expediteur = _expediteur()
+    mot_de_passe = os.environ.get("DEVANTURE_GMAIL_MOT_DE_PASSE_APPLI", "").replace(" ", "")
+    if expediteur is None or not mot_de_passe:
+        print(
+            "Renseigne DEVANTURE_EXPEDITEUR_NOM, DEVANTURE_EXPEDITEUR_EMAIL (le Gmail dédié) et "
+            "DEVANTURE_GMAIL_MOT_DE_PASSE_APPLI dans .env (voir .env.example)."
+        )
+        return 12
+    conn = base.ouvrir(config.chemin_base)
+    jour = aujourd_hui or date.today()
+    offre = message.Offre(config.offre_prix, config.offre_detail)
+    restant = config.envois_par_jour - base.envois_du_jour(conn, jour.isoformat())
+    envoyes = 0
+    try:
+        with envoi.Boite(
+            expediteur.email,
+            mot_de_passe,
+            ouvrir_smtp or envoi.smtplib.SMTP_SSL,
+            ouvrir_imap or envoi.imaplib.IMAP4_SSL,
+        ) as boite:
+            # 1. Qui a répondu ? L'automate s'arrête pour elles : Bastien prend la main.
+            for ligne in base.en_attente_de_reponse(conn):
+                depuis = date.fromisoformat(ligne["envoye_le"])
+                if boite.a_repondu(ligne["email_contact"], depuis):
+                    base.changer_statut(conn, ligne["id"], base.A_REPONDU)
+                    print(f"Entreprise n° {ligne['id']} a répondu : à toi de jouer dans Gmail.")
+
+            # 2. Une relance au plus, puis 3. les premiers messages, dans la limite du jour.
+            avant = (jour - timedelta(days=config.relance_apres_jours)).isoformat()
+            file = [("relance", ligne) for ligne in base.a_relancer(conn, avant, jour.isoformat())]
+            file += [("premier", ligne) for ligne in base.sans_premier_message(conn)]
+            for type_, ligne in file:
+                if envoyes >= restant:
+                    print(f"Limite du jour atteinte ({config.envois_par_jour} envois).")
+                    break
+                courriel = _courriel(conn, ligne, expediteur, offre, type_)
+                if courriel is None:
+                    continue
+                if envoyes:
+                    attendre(config.pause_entre_envois)  # pas de rafale
+                boite.envoyer(courriel)
+                base.noter_message(
+                    conn,
+                    ligne["id"],
+                    type_,
+                    ligne["email_contact"],
+                    jour.isoformat(),
+                    jour.isoformat(),
+                )
+                envoyes += 1
+                print(f"Entreprise n° {ligne['id']} : {type_} message envoyé.")
+    except envoi.ErreurEnvoi as exc:
+        print(f"Envoi interrompu : {exc}")
+        return 13
+    print(f"{envoyes} message(s) envoyé(s) aujourd'hui par l'automate.")
     return 0
 
 
@@ -274,8 +347,8 @@ def commande_lot(args: argparse.Namespace) -> int:
     print(f"== {faites} nouvelle(s) maquette(s). Mise en ligne :")
     if commande_publier(argparse.Namespace(config=args.config)) != 0:
         return 11
-    print("== Brouillons :")
-    return commande_brouillons(argparse.Namespace(config=args.config, max=args.nombre))
+    print("== Envoi :")
+    return commande_envoyer(argparse.Namespace(config=args.config))
 
 
 def commande_lancer(args: argparse.Namespace) -> int:
@@ -492,6 +565,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_brouillons.add_argument("--max", type=int, default=20, help="Nombre maximum (20)")
     p_brouillons.set_defaults(fonction=commande_brouillons)
+
+    p_envoyer = sous.add_parser(
+        "envoyer", help="Envoyer premiers messages et relances depuis le Gmail dédié"
+    )
+    p_envoyer.set_defaults(fonction=commande_envoyer)
 
     p_opposer = sous.add_parser("opposer", help="Enregistrer le refus d'une entreprise")
     p_opposer.add_argument("--id", type=int, required=True, help="Numéro de l'entreprise")

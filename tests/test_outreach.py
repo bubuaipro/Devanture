@@ -66,11 +66,10 @@ def test_regle_4_texte_brut_sans_pixel_de_suivi():
     assert courriel["Subject"] == "Une proposition de site pour Salon Fictif"
 
 
-def test_regle_2_aucun_envoi_possible_dans_le_code():
+def test_regle_2_un_seul_module_peut_envoyer():
     source = Path(__file__).parent.parent / "src"
-    for fichier in source.rglob("*.py"):
-        contenu = fichier.read_text(encoding="utf-8")
-        assert "smtplib" not in contenu and ".send(" not in contenu, fichier
+    envoyeurs = {f.name for f in source.rglob("*.py") if "smtplib" in f.read_text("utf-8")}
+    assert envoyeurs == {"envoi.py", "__main__.py"}
 
 
 def test_brouillon_range_dans_le_dossier_brouillons():
@@ -153,8 +152,86 @@ def test_lot_respecte_le_plafond_hebdomadaire(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "commande_fiche", fiche)
     monkeypatch.setattr(cli, "commande_maquette", lambda a: 0)
     monkeypatch.setattr(cli, "commande_publier", lambda a: 0)
-    monkeypatch.setattr(cli, "commande_brouillons", lambda a: 0)
+    monkeypatch.setattr(cli, "commande_envoyer", lambda a: 0)
     lot = argparse.Namespace(config=args.config, metier="coiffeur", nombre=10)
     # Plafond de 5 par semaine, 3 déjà faites : 2 au plus, et une seule est vérifiée.
     assert cli.commande_lot(lot) == 0
     assert appels == [4]
+
+
+class FauxSmtp:
+    envoyes: list = []
+
+    def __init__(self, hote):
+        FauxSmtp.envoyes = []
+
+    def login(self, adresse, mot_de_passe):
+        pass
+
+    def send_message(self, courriel):
+        FauxSmtp.envoyes.append(courriel)
+        return {}
+
+    def quit(self):
+        pass
+
+
+class FauxImapReponses(FauxImap):
+    repondu: set = set()
+
+    def select(self, dossier, readonly=False):
+        return "OK", [b"0"]
+
+    def search(self, charset, *criteres):
+        adresse = criteres[1].strip('"')
+        return "OK", [b"7" if adresse in FauxImapReponses.repondu else b""]
+
+
+def envoyer(args, jour, pauses=None):
+    return cli.commande_envoyer(
+        args, FauxSmtp, FauxImapReponses, jour, (pauses if pauses is not None else []).append
+    )
+
+
+def test_envoi_plafonne_et_espace(tmp_path, monkeypatch):
+    args, conn = preparer(tmp_path, monkeypatch)
+    texte_config = (
+        Path(args.config).read_text(encoding="utf-8").replace("par_jour = 10", "par_jour = 1")
+    )
+    Path(args.config).write_text(texte_config, encoding="utf-8")
+    assert envoyer(args, date(2026, 12, 21)) == 0
+    assert [c["To"] for c in FauxSmtp.envoyes] == ["contact1@salon.invalid"]  # 1 par jour
+    assert envoyer(args, date(2026, 12, 21)) == 0
+    assert FauxSmtp.envoyes == []  # limite du jour déjà atteinte
+    pauses = []
+    texte_config = texte_config.replace("par_jour = 1", "par_jour = 10")
+    Path(args.config).write_text(texte_config, encoding="utf-8")
+    assert envoyer(args, date(2026, 12, 22), pauses) == 0
+    # n° 2 envoyée ; n° 3 écartée (adresse sans source) : aucune pause nécessaire
+    assert [c["To"] for c in FauxSmtp.envoyes] == ["contact2@salon.invalid"]
+
+
+def test_regle_3_opposition_verifiee_avant_envoi(tmp_path, monkeypatch):
+    args, conn = preparer(tmp_path, monkeypatch)
+    base.enregistrer_opposition(conn, 1, "contact1@salon.invalid")
+    assert envoyer(args, date(2026, 12, 21)) == 0
+    assert "contact1@salon.invalid" not in [c["To"] for c in FauxSmtp.envoyes]
+
+
+def test_une_seule_relance_et_arret_si_reponse(tmp_path, monkeypatch, capsys):
+    args, conn = preparer(tmp_path, monkeypatch)
+    FauxImapReponses.repondu = set()
+    assert envoyer(args, date(2026, 12, 21)) == 0  # premiers messages des n° 1 et 2
+    FauxImapReponses.repondu = {"contact2@salon.invalid"}
+
+    assert envoyer(args, date(2026, 12, 24)) == 0  # J+3 : trop tôt pour relancer
+    assert FauxSmtp.envoyes == []
+    assert base.entreprise(conn, 2)["statut"] == base.A_REPONDU
+    assert "n° 2 a répondu" in capsys.readouterr().out
+
+    assert envoyer(args, date(2026, 12, 26)) == 0  # J+5 : relance de la n° 1 seulement
+    assert [(c["To"], c["Subject"][:4]) for c in FauxSmtp.envoyes] == [
+        ("contact1@salon.invalid", "Re :")
+    ]
+    assert envoyer(args, date(2026, 12, 31)) == 0  # jamais de deuxième relance
+    assert FauxSmtp.envoyes == []

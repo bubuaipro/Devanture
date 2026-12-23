@@ -18,6 +18,7 @@ A_VERIFIER = "à vérifier"  # doute : Bastien tranche à la main
 EXCLUE = "exclue"  # définitif, avec un motif
 FICHE_PRETE = "fiche prête"  # fiche validée, prête pour la maquette
 MAQUETTE_PRETE = "maquette prête"  # maquette générée et contrôlée, à relire
+A_REPONDU = "a répondu"  # l'automate s'arrête : Bastien prend la main (règle 2)
 EN_LIGNE = "maquette en ligne"  # publiée sur Cloudflare Pages, lien prêt pour le message
 MAQUETTE_SUPPRIMEE = "maquette supprimée"  # expirée ou retirée sur demande (règle 8)
 
@@ -76,6 +77,9 @@ _COLONNES_AJOUTEES = {
     "entreprises": {
         "motif": "TEXT NOT NULL DEFAULT ''",
         "email_contact": "TEXT NOT NULL DEFAULT ''",
+    },
+    "messages": {
+        "envoye_le": "TEXT NOT NULL DEFAULT ''",
     },
     "maquettes": {
         "url": "TEXT NOT NULL DEFAULT ''",
@@ -299,11 +303,18 @@ def message_existe(conn: sqlite3.Connection, entreprise_id: int, type_: str) -> 
 
 
 def noter_message(
-    conn: sqlite3.Connection, entreprise_id: int, type_: str, destinataire: str, cree_le: str
+    conn: sqlite3.Connection,
+    entreprise_id: int,
+    type_: str,
+    destinataire: str,
+    cree_le: str,
+    envoye_le: str = "",
 ) -> None:
+    """`envoye_le` vide : simple brouillon. Rempli : message parti."""
     conn.execute(
-        "INSERT INTO messages (entreprise_id, type, destinataire, cree_le) VALUES (?, ?, ?, ?)",
-        (entreprise_id, type_, destinataire, cree_le),
+        "INSERT INTO messages (entreprise_id, type, destinataire, cree_le, envoye_le)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (entreprise_id, type_, destinataire, cree_le, envoye_le),
     )
     conn.commit()
 
@@ -326,3 +337,38 @@ def maquettes_creees_depuis(conn: sqlite3.Connection, depuis: str) -> int:
     return conn.execute("SELECT COUNT(*) FROM maquettes WHERE cree_le >= ?", (depuis,)).fetchone()[
         0
     ]
+
+
+def envois_du_jour(conn: sqlite3.Connection, jour: str) -> int:
+    return conn.execute("SELECT COUNT(*) FROM messages WHERE envoye_le = ?", (jour,)).fetchone()[0]
+
+
+def en_attente_de_reponse(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Entreprises contactées par l'automate qui n'ont pas encore répondu."""
+    return conn.execute(
+        """
+        SELECT e.id, e.email_contact, msg.envoye_le
+        FROM entreprises e JOIN messages msg ON msg.entreprise_id = e.id AND msg.type = 'premier'
+        WHERE e.statut = ? AND msg.envoye_le != ''
+        ORDER BY e.id
+        """,
+        (EN_LIGNE,),
+    ).fetchall()
+
+
+def a_relancer(conn: sqlite3.Connection, envoye_avant: str, aujourd_hui: str) -> list[sqlite3.Row]:
+    """Premier message parti avant `envoye_avant`, pas de relance, maquette encore en ligne."""
+    return conn.execute(
+        """
+        SELECT e.id, e.nom, e.email_contact, m.url, m.expire_le
+        FROM entreprises e
+        JOIN messages msg ON msg.entreprise_id = e.id AND msg.type = 'premier'
+        JOIN maquettes m ON m.entreprise_id = e.id
+        WHERE e.statut = ? AND msg.envoye_le != '' AND msg.envoye_le <= ?
+          AND m.url != '' AND m.expire_le > ?
+          AND NOT EXISTS (
+            SELECT 1 FROM messages r WHERE r.entreprise_id = e.id AND r.type = 'relance')
+        ORDER BY e.id
+        """,
+        (EN_LIGNE, envoye_avant, aujourd_hui),
+    ).fetchall()

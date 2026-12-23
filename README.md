@@ -51,8 +51,10 @@ python -m devanture maquette
 python -m devanture publier
 # Retirer tout de suite la maquette d'une entreprise qui le demande :
 python -m devanture retirer --id 2
-# Ranger dans Gmail un brouillon par maquette en ligne (jamais envoyé : tu relis et
-# tu cliques sur « Envoyer ») :
+# Envoi automatique depuis le Gmail dédié : repère les réponses, envoie les relances
+# dues (une seule, à J+5) puis les premiers messages, 10 par jour au plus :
+python -m devanture envoyer
+# Variante manuelle : un brouillon par maquette en ligne, que tu envoies toi-même :
 python -m devanture brouillons
 # Une entreprise refuse : refus définitif, maquette retirée et site republié :
 python -m devanture opposer --id 2 --note "réponse non merci"
@@ -81,10 +83,12 @@ maquette est servie sur `https://<projet>.pages.dev/<adresse aléatoire>/`, en `
 Cloudflare garde chaque ancien déploiement à sa propre adresse : `publier` les supprime,
 pour qu'une maquette retirée ne reste lisible nulle part.
 
-## Brouillons Gmail
+## Envoi depuis le Gmail dédié
 
-Le code range les messages dans les Brouillons de Gmail par IMAP, qui ne sait pas
-envoyer. Il faut un mot de passe d'application Google (validation en deux étapes
+Depuis le 23 décembre 2026, le code envoie lui-même, mais uniquement depuis un compte
+Gmail gratuit créé pour Devanture (jamais l'adresse personnelle), au plus 10 messages
+par jour (`[envoi]` dans `config.toml`). Dès qu'une entreprise répond, elle passe au
+statut « a répondu » et l'automate ne lui écrit plus : c'est à toi de répondre. Il faut un mot de passe d'application Google (validation en deux étapes
 activée), créé sur https://myaccount.google.com/apppasswords et copié dans `.env`
 (`DEVANTURE_GMAIL_MOT_DE_PASSE_APPLI`). Le message est un gabarit fixe en texte brut
 (`templates/messages/premier.txt.j2`) : expéditeur, origine de l'adresse, lien de la

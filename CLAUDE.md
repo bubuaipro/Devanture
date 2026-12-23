@@ -17,8 +17,8 @@ Ne construis rien des phases 1 à 3 sans demande explicite. Si une demande sort 
 ## Règles non négociables
 
 1. **Google :** n'utilise jamais Google Places et ne scrape jamais Google Maps. Sources : OpenStreetMap et API Recherche d'entreprises.
-2. **Envoi :** le code n'envoie jamais d'e-mail. Il crée au plus un brouillon Gmail, que Bastien relit et envoie.
-3. **Opposition :** vérifie la liste d'opposition avant de créer chaque brouillon. Un refus est définitif. Une relance maximum.
+2. **Envoi :** le code envoie seul, uniquement depuis l'adresse Gmail dédiée à Devanture (jamais l'adresse personnelle de Bastien), au plus `envoi.par_jour` messages par jour (`config.toml`). Dès qu'une entreprise répond, l'automate s'arrête pour elle et Bastien prend la main. (Règle modifiée par Bastien le 23 décembre 2026 ; avant : brouillons seulement.)
+3. **Opposition :** vérifie la liste d'opposition juste avant chaque envoi. Un refus est définitif. Une relance maximum.
 4. **E-mails :** seul canal de contact. Utilise uniquement une adresse publiée, avec sa source notée ; n'en devine jamais une. Sans adresse, pas de maquette. Jamais à l'adresse personnelle d'un entrepreneur individuel. Chaque message indique l'expéditeur, l'origine des données et comment refuser. Aucun pixel de suivi.
 5. **Sirene :** exclus les entreprises en diffusion partielle.
 6. **Vérité :** n'invente aucun avis, chiffre, label, certification ou ancienneté. Chaque fait affiché a une source dans la fiche ; sinon, écris « à compléter ».
@@ -42,7 +42,7 @@ src/devanture/
   audit/       captures, contrôles techniques, note visuelle
   brief/       fiche entreprise, faits sourcés
   mockup/      gabarits Jinja2, génération, contrôles
-  outreach/    recherche d'e-mails, brouillons, oppositions
+  outreach/    recherche d'e-mails, envoi, relance, oppositions
   review/      synchronisation Notion
   ai/          consignes et schémas JSON pour Claude Code
 templates/     familles de mise en page

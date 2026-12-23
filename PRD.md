@@ -59,6 +59,7 @@ Sourcing, vérification, audit, maquette et message tournent seuls une fois par 
 
 ### Phase 2 : automatiser l'envoi et le suivi
 Après validation du lot : création des brouillons Gmail que Bastien envoie, une relance maximum, traitement des oppositions.
+> 23 décembre 2026 : Bastien choisit l'envoi automatique depuis un Gmail gratuit dédié, 10 messages par jour au plus, une relance à J+5 sans réponse, arrêt de l'automate dès qu'une entreprise répond (règle 2 du CLAUDE.md modifiée).
 
 ### Phase 3 : livraison
 Passage d'une maquette validée à un site client : vraies photos, textes définitifs, domaine, mise en ligne, mentions légales.

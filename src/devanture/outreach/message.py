@@ -33,11 +33,12 @@ def corps(
     url_source_email: str,
     expediteur: Expediteur,
     offre: Offre,
+    modele: str = "premier",
 ) -> str:
     env = Environment(
         loader=FileSystemLoader(GABARITS), undefined=StrictUndefined, keep_trailing_newline=True
     )
-    return env.get_template("messages/premier.txt.j2").render(
+    return env.get_template(f"messages/{modele}.txt.j2").render(
         nom=nom,
         ville=ville,
         url=url,
@@ -50,11 +51,14 @@ def corps(
     )
 
 
-def construire(destinataire: str, nom: str, texte: str, expediteur: Expediteur) -> EmailMessage:
+def construire(
+    destinataire: str, nom: str, texte: str, expediteur: Expediteur, relance: bool = False
+) -> EmailMessage:
     message = EmailMessage()
     message["From"] = formataddr((expediteur.nom, expediteur.email))
     message["To"] = destinataire
-    message["Subject"] = f"Une proposition de site pour {nom}"
+    sujet = f"Une proposition de site pour {nom}"
+    message["Subject"] = f"Re : {sujet}" if relance else sujet
     message["Date"] = formatdate(localtime=True)
     message["Message-ID"] = make_msgid()
     message.set_content(texte)

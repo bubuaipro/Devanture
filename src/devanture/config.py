@@ -48,6 +48,9 @@ class Config:
     projet_pages: str
     offre_prix: str
     offre_detail: str
+    envois_par_jour: int
+    relance_apres_jours: int
+    pause_entre_envois: float
 
     def metier(self, cle: str) -> Metier:
         try:
@@ -98,4 +101,7 @@ def charger_config(chemin: Path = CONFIG_PAR_DEFAUT) -> Config:
         projet_pages=brut["publication"]["projet"],
         offre_prix=brut["offre"]["prix"],
         offre_detail=brut["offre"].get("detail", ""),
+        envois_par_jour=brut["envoi"]["par_jour"],
+        relance_apres_jours=brut["envoi"]["relance_apres_jours"],
+        pause_entre_envois=brut["envoi"]["pause_secondes"],
     )

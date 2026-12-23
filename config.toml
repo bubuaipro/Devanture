@@ -158,3 +158,10 @@ projet = "devanture-maquettes"
 # Prix annoncé dans le premier message : à changer ici, sans toucher au code.
 prix = "149 €"
 detail = "nom de domaine compris la première année"
+
+[envoi]
+# Envoi automatique depuis le Gmail dédié (règle 2). Peu par jour : Gmail bloque
+# vite un compte neuf qui écrit en série à des inconnus.
+par_jour = 10
+relance_apres_jours = 5
+pause_secondes = 45
