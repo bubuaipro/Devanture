@@ -11,6 +11,7 @@ departements = ["75", "77", "78", "91", "92", "93", "94", "95"]
 cle = "coiffeur"
 libelle = "Coiffeur"
 famille = "vitrine"
+lieu = "au salon"
 osm_tags = [["shop", "hairdresser"]]
 naf = ["96.02A"]
 
@@ -20,6 +21,37 @@ libelle = "Plombier-chauffagiste"
 famille = "plaque"
 osm_tags = [["craft", "plumber"], ["craft", "hvac"]]
 naf = ["43.22A"]
+
+# Ajoutés le 23 décembre 2026 à la demande de Bastien.
+[[metiers]]
+cle = "esthetique"
+libelle = "Institut de beauté"
+famille = "vitrine"
+lieu = "à l'institut"
+osm_tags = [["shop", "beauty"]]
+naf = ["96.02B"]
+
+[[metiers]]
+cle = "fleuriste"
+libelle = "Fleuriste"
+famille = "vitrine"
+lieu = "à la boutique"
+osm_tags = [["shop", "florist"]]
+naf = ["47.76Z"]
+
+[[metiers]]
+cle = "electricien"
+libelle = "Électricien"
+famille = "plaque"
+osm_tags = [["craft", "electrician"]]
+naf = ["43.21A"]
+
+[[metiers]]
+cle = "serrurier"
+libelle = "Serrurier"
+famille = "plaque"
+osm_tags = [["craft", "locksmith"], ["shop", "locksmith"]]
+naf = ["43.32B"]
 
 [plafonds]
 dossiers_par_semaine = 5

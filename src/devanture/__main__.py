@@ -247,14 +247,18 @@ def commande_lot(args: argparse.Namespace) -> int:
         )
     commande_lancer(argparse.Namespace(config=args.config, metier=args.metier))
 
+    # Sans --metier : on prend les entreprises vérifiées de tous les métiers, dans l'ordre.
+    filtre, parametres = "statut = ?", [base.VERIFIEE]
+    if args.metier:
+        filtre += " AND metier = ?"
+        parametres.append(args.metier)
     faites = 0
     while faites < nombre:
         suivante = conn.execute(
-            "SELECT id FROM entreprises WHERE statut = ? AND metier = ? ORDER BY id LIMIT 1",
-            (base.VERIFIEE, args.metier),
+            f"SELECT id FROM entreprises WHERE {filtre} ORDER BY id LIMIT 1", parametres
         ).fetchone()
         if suivante is None:
-            print("Plus d'entreprise vérifiée pour ce métier.")
+            print("Plus d'entreprise vérifiée.")
             break
         code = commande_fiche(argparse.Namespace(config=args.config, id=suivante["id"]))
         if code == 8:  # limite Claude Pro : on garde l'état et on s'arrête (règle 10)
@@ -400,7 +404,14 @@ def commande_maquette(args: argparse.Namespace, aujourd_hui: date | None = None)
     photo = photos.charger(config.chemin_photos, ligne["metier"])
     ctx_photo = photos.copier(photo, dossier) if photo else None
     html = generation.rendre(
-        donnees, metier.libelle, ident, expediteur, polices_css, aujourd_hui, ctx_photo
+        donnees,
+        metier.libelle,
+        ident,
+        expediteur,
+        polices_css,
+        aujourd_hui,
+        ctx_photo,
+        metier.lieu,
     )
     (dossier / "index.html").write_text(html, encoding="utf-8")
     generation.preparer_site(config.chemin_site)
@@ -487,8 +498,8 @@ def main(argv: list[str] | None = None) -> int:
     p_opposer.add_argument("--note", default="", help="Comment le refus est arrivé")
     p_opposer.set_defaults(fonction=commande_opposer)
 
-    p_lot = sous.add_parser("lot", help="Tout enchaîner pour un métier, jusqu'aux brouillons")
-    p_lot.add_argument("--metier", required=True, help="Clé du métier, ex. coiffeur")
+    p_lot = sous.add_parser("lot", help="Tout enchaîner, du sourcing aux brouillons")
+    p_lot.add_argument("--metier", help="Un seul métier, ex. coiffeur (par défaut : tous)")
     p_lot.add_argument("--nombre", type=int, default=5, help="Maquettes à créer (5)")
     p_lot.set_defaults(fonction=commande_lot)
 

@@ -58,7 +58,8 @@ python -m devanture brouillons
 python -m devanture opposer --id 2 --note "réponse non merci"
 # Tout enchaîner pour un métier, du sourcing aux brouillons (plafond hebdomadaire
 # dans config.toml) :
-python -m devanture lot --metier coiffeur --nombre 5
+python -m devanture lot --nombre 5            # tous les métiers de config.toml
+python -m devanture lot --metier fleuriste   # un seul métier
 # Compter les entreprises par métier, statut et motif (aucun nom affiché) :
 python -m devanture bilan
 ```

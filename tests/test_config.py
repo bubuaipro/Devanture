@@ -1,8 +1,12 @@
 import pytest
 
 
-def test_charge_les_metiers_de_la_phase_0(config):
-    assert set(config.metiers) == {"coiffeur", "plombier"}
+def test_charge_les_metiers(config):
+    assert {"coiffeur", "plombier", "esthetique", "fleuriste", "electricien", "serrurier"} == set(
+        config.metiers
+    )
+    for metier in config.metiers.values():  # chaque métier a une mise en page connue
+        assert metier.famille in config.identites and metier.naf and metier.osm_tags
     assert ("shop", "hairdresser") in config.metier("coiffeur").osm_tags
     assert config.zone_iso == "FR-IDF"
     assert len(config.departements) == 8

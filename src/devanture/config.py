@@ -16,6 +16,7 @@ class Metier:
     osm_tags: tuple[tuple[str, str], ...]
     naf: tuple[str, ...]
     famille: str  # famille de mise en page de la maquette
+    lieu: str = ""  # « au salon », « à l'institut »… pour le titre « Venir … »
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ def charger_config(chemin: Path = CONFIG_PAR_DEFAUT) -> Config:
             osm_tags=tuple((k, v) for k, v in m["osm_tags"]),
             naf=tuple(m["naf"]),
             famille=m["famille"],
+            lieu=m.get("lieu", ""),
         )
         for m in brut["metiers"]
     }

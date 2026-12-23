@@ -85,6 +85,7 @@ def contexte(
     expediteur: Expediteur,
     aujourd_hui: date,
     photo: dict | None = None,
+    lieu: str = "",
 ) -> dict:
     faits = fiche["faits"]
 
@@ -97,6 +98,7 @@ def contexte(
     return {
         "nom": nom,
         "nom_enseigne": enseigne(nom),
+        "lieu": lieu or "à la boutique",
         "carte": carte(valeur("latitude"), valeur("longitude")),
         "metier": metier,
         "adresse": valeur("adresse"),
@@ -127,6 +129,7 @@ def rendre(
     polices_css: str,
     aujourd_hui: date,
     photo: dict | None = None,
+    lieu: str = "",
 ) -> str:
     env = Environment(
         loader=FileSystemLoader(GABARITS),
@@ -138,7 +141,7 @@ def rendre(
     gabarit = env.get_template(f"{identite.famille}/index.html.j2")
     return gabarit.render(
         polices_css=polices_css,
-        **contexte(fiche, metier, identite, expediteur, aujourd_hui, photo),
+        **contexte(fiche, metier, identite, expediteur, aujourd_hui, photo, lieu),
     )
 
 
