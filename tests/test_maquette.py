@@ -268,3 +268,10 @@ def test_sans_coordonnees_pas_de_carte():
     assert "<iframe" not in rendre(fiche_demo())
     assert generation.carte("", "2.3") is None
     assert generation.carte("123", "2.3") is None
+
+
+def test_adresse_absente_a_completer():
+    fiche = fiche_demo()
+    for champ in ("adresse", "code_postal", "ville"):
+        del fiche["faits"][champ]
+    assert "Adresse à compléter." in rendre(fiche)

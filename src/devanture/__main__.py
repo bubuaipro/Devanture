@@ -287,7 +287,8 @@ def commande_envoyer(
     except envoi.ErreurEnvoi as exc:
         print(f"Envoi interrompu : {exc}")
         return 13
-    print(f"{envoyes} message(s) envoyé(s) aujourd'hui par l'automate.")
+    total = base.envois_du_jour(conn, jour.isoformat())
+    print(f"{envoyes} message(s) envoyé(s) par ce lancement, {total} aujourd'hui en tout.")
     return 0
 
 

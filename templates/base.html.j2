@@ -114,7 +114,11 @@ a { color: inherit; text-underline-offset: .2em; }
     <div class="conteneur section-double">
       <h2 id="titre-venir">{% block titre_venir %}Nous trouver{% endblock %}</h2>
       <div>
+        {% if adresse or ville %}
         <p>{% if adresse %}{{ adresse }}, {% endif %}{{ code_postal }} {{ ville }}</p>
+        {% else %}
+        <p>Adresse à compléter.</p>
+        {% endif %}
         {% if carte %}<p><a href="{{ carte.lien }}">Agrandir la carte</a></p>
         {% elif lien_carte %}<p><a href="{{ lien_carte }}">Voir sur la carte OpenStreetMap</a></p>{% endif %}
         {% if telephone %}<p><a href="{{ telephone.lien }}">{{ telephone.affichage }}</a></p>{% endif %}
